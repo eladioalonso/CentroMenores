@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QPushButton, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox,
     QCheckBox, QHBoxLayout, QInputDialog,
 )
+from gestion_centro.ui_helpers import configure_table_auto_resize
 from gestion_centro.persistence.database import session_scope
 from gestion_centro.domain.external_reports_service import (
     create_external_report, review_external_report, mark_external_report_delivered,
@@ -52,6 +53,7 @@ class ExternalReportsDialog(QDialog):
         create.clicked.connect(self.create)
         layout.addWidget(create)
         self.table = QTableWidget(0, 6)
+        configure_table_auto_resize(self.table)
         self.table.setHorizontalHeaderLabels(["Fecha", "Destinatario", "Finalidad", "Campos", "Estado", "Revisión / entrega"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
