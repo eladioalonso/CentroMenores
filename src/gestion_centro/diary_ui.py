@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QHeaderView, QMessageBox, QListWidget, QListWidgetItem,
     QDialogButtonBox, QLabel, QInputDialog,
 )
+from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import select
 
 from gestion_centro.persistence.database import session_scope
@@ -79,6 +80,7 @@ class DiaryDialog(QDialog):
         for b in (self.add_button, self.close_button, self.revise_button, self.history_button, refresh): actions.addWidget(b)
         layout.addLayout(actions)
         self.table = QTableWidget(0, 4)
+        configure_table_auto_resize(self.table)
         self.table.setHorizontalHeaderLabels(["Hora", "Apartado / tipo", "Contenido", "Autor"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
