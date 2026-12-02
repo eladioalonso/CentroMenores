@@ -28,8 +28,19 @@ def test_table_rows_grow_to_show_wrapped_multiline_text():
         ),
     )
     app.processEvents()
-    table.resizeRowsToContents()
+    first_height = table.rowHeight(0)
+    table.setItem(
+        0,
+        0,
+        QTableWidgetItem(
+            "Texto todavía más extenso que debe ocupar bastantes más líneas "
+            "y provocar que la altura de la fila vuelva a crecer automáticamente "
+            "sin tener que llamar manualmente a resizeRowsToContents."
+        ),
+    )
+    app.processEvents()
 
     assert table.wordWrap()
-    assert table.rowHeight(0) > table.verticalHeader().minimumSectionSize()
+    assert first_height > table.verticalHeader().minimumSectionSize()
+    assert table.rowHeight(0) > first_height
     table.close()
