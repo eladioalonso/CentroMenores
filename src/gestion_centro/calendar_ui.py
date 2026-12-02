@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QComboBox, QDateEdit, QPushButton,
     QTableWidget, QTableWidgetItem, QHeaderView, QLabel, QMessageBox,
 )
+from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import select
 
 from gestion_centro.persistence.database import session_scope
@@ -58,6 +59,7 @@ class CalendarDialog(QDialog):
         self.caption = QLabel()
         layout.addWidget(self.caption)
         self.table = QTableWidget(0, 6)
+        configure_table_auto_resize(self.table)
         self.table.setHorizontalHeaderLabels(["Fecha y hora", "Tipo", "Título", "Descripción", "Estado", "Asignación"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
