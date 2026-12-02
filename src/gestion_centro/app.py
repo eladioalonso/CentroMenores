@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit,
     QMainWindow, QMessageBox, QVBoxLayout, QWidget, QHBoxLayout, QPushButton,
     QTableWidget, QTableWidgetItem, QHeaderView, QInputDialog, QComboBox,
-    QDateTimeEdit, QDateEdit, QTextEdit, QFileDialog, QCheckBox, QTabWidget, QGridLayout, QFrame,
+    QDateTimeEdit, QDateEdit, QTextEdit, QFileDialog, QCheckBox, QTabWidget, QGridLayout, QFrame, QSizePolicy,
 )
 from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import func, select
@@ -59,6 +59,32 @@ from gestion_centro.domain.communications_service import (
 from gestion_centro.domain.communications import CommunicationContribution
 
 IDLE_LIMIT_MS = 15 * 60 * 1000
+
+
+class ResponsiveDashboardGrid(QObject):
+    """Recoloca las tarjetas del resumen según el ancho real disponible."""
+
+    def __init__(self, dashboard: QWidget, grid: QGridLayout, cards: list[QWidget]) -> None:
+        super().__init__(dashboard)
+        self.dashboard = dashboard
+        self.grid = grid
+        self.cards = cards
+        dashboard.installEventFilter(self)
+        self.rearrange()
+
+    def eventFilter(self, watched, event):
+        if watched is self.dashboard and event.type() == QEvent.Type.Resize:
+            self.rearrange()
+        return super().eventFilter(watched, event)
+
+    def rearrange(self) -> None:
+        columns = 2 if self.dashboard.width() >= 900 else 1
+        for card in self.cards:
+            self.grid.removeWidget(card)
+        for index, card in enumerate(self.cards):
+            self.grid.addWidget(card, index // columns, index % columns)
+        self.grid.setColumnStretch(0, 1)
+        self.grid.setColumnStretch(1, 1 if columns == 2 else 0)
 
 
 class CredentialsDialog(QDialog):
@@ -1058,12 +1084,23 @@ class MainWindow(QMainWindow):
             dashboard = QWidget()
             tabs.addTab(dashboard, "Resumen del turno")
             dashboard_layout = QVBoxLayout(dashboard)
-            dashboard_layout.addWidget(QLabel(
+            dashboard_layout.setContentsMargins(18, 18, 18, 18)
+            dashboard_layout.setSpacing(14)
+            dashboard_intro = QLabel(
                 "Pendientes que requieren atención. Los contadores se calculan desde los registros actuales."
-            ))
+            )
+            dashboard_intro.setWordWrap(True)
+            dashboard_intro.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+            dashboard_layout.addWidget(dashboard_intro)
             counters = {}
             dashboard_grid = QGridLayout()
+            dashboard_grid.setContentsMargins(0, 0, 0, 0)
+            dashboard_grid.setHorizontalSpacing(14)
+            dashboard_grid.setVerticalSpacing(14)
+            dashboard_grid.setColumnStretch(0, 1)
+            dashboard_grid.setColumnStretch(1, 1)
             dashboard_layout.addLayout(dashboard_grid)
+            dashboard_cards = []
 
             def refresh_dashboard():
                 now = datetime.now(timezone.utc)
@@ -1105,6 +1142,8 @@ class MainWindow(QMainWindow):
             def dashboard_card(row, column, key, title, description, callback):
                 card = QFrame()
                 card.setObjectName("dashboardCard")
+                card.setMinimumWidth(0)
+                card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
                 card_layout = QVBoxLayout(card)
                 card_layout.setContentsMargins(16, 14, 16, 14)
                 card_layout.setSpacing(8)
@@ -1118,11 +1157,14 @@ class MainWindow(QMainWindow):
                 detail = QLabel(description)
                 detail.setObjectName("dashboardCardDescription")
                 detail.setWordWrap(True)
-                card_layout.addWidget(detail, 1)
+                detail.setMinimumWidth(0)
+                detail.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+                card_layout.addWidget(detail)
                 action = QPushButton("Consultar")
                 action.setMinimumHeight(38)
                 action.clicked.connect(callback)
                 card_layout.addWidget(action)
+                dashboard_cards.append(card)
                 dashboard_grid.addWidget(card, row, column)
 
             dashboard_card(0, 0, "present", "Menores presentes",
@@ -1143,9 +1185,13 @@ class MainWindow(QMainWindow):
             dashboard_card(2, 1, "agenda", "Agenda próxima",
                 "Elementos pendientes o en curso con fecha futura.",
                 lambda: open_workspace_tab("Agenda", lambda: AgendaDialog(factory, account_id), "agenda"))
+            responsive_grid = ResponsiveDashboardGrid(dashboard, dashboard_grid, dashboard_cards)
+            dashboard.setProperty("responsiveDashboardGrid", responsive_grid)
             refresh_button = QPushButton("Actualizar contadores")
+            refresh_button.setMinimumHeight(40)
+            refresh_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
             refresh_button.clicked.connect(refresh_dashboard)
-            dashboard_layout.addWidget(refresh_button)
+            dashboard_layout.addWidget(refresh_button, 0, Qt.AlignmentFlag.AlignLeft)
             dashboard_layout.addStretch(1)
             refresh_dashboard()
         else:
