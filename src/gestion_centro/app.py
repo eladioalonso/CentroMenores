@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit,
     QMainWindow, QMessageBox, QVBoxLayout, QWidget, QHBoxLayout, QPushButton,
     QTableWidget, QTableWidgetItem, QHeaderView, QInputDialog, QComboBox,
-    QDateTimeEdit, QDateEdit, QTextEdit, QFileDialog, QCheckBox, QTabWidget, QGridLayout, QFrame, QSizePolicy,
+    QDateTimeEdit, QDateEdit, QTextEdit, QFileDialog, QCheckBox, QTabWidget, QGridLayout, QFrame, QSizePolicy, QScrollArea,
 )
 from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import func, select
@@ -78,7 +78,7 @@ class ResponsiveDashboardGrid(QObject):
         return super().eventFilter(watched, event)
 
     def rearrange(self) -> None:
-        columns = 2 if self.dashboard.width() >= 900 else 1
+        columns = 2 if self.dashboard.width() >= 640 else 1
         for card in self.cards:
             self.grid.removeWidget(card)
         for index, card in enumerate(self.cards):
@@ -1081,8 +1081,12 @@ class MainWindow(QMainWindow):
         # Las pruebas de navegación pueden inyectar objetos centinela como
         # infraestructura; el panel solo consulta la BD con una fábrica invocable.
         if callable(factory) and account_id is not None:
+            dashboard_scroll = QScrollArea()
+            dashboard_scroll.setWidgetResizable(True)
+            dashboard_scroll.setFrameShape(QFrame.Shape.NoFrame)
             dashboard = QWidget()
-            tabs.addTab(dashboard, "Resumen del turno")
+            dashboard_scroll.setWidget(dashboard)
+            tabs.addTab(dashboard_scroll, "Resumen del turno")
             dashboard_layout = QVBoxLayout(dashboard)
             dashboard_layout.setContentsMargins(18, 18, 18, 18)
             dashboard_layout.setSpacing(14)
