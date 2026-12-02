@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox, QInputDialog,
     QLabel, QDateEdit, QTabWidget, QWidget, QTextEdit, QScrollArea, QComboBox, QDateTimeEdit, QDialogButtonBox, QCheckBox, QGridLayout,
 )
+from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import select
 
 from gestion_centro.persistence.database import session_scope
@@ -156,11 +157,13 @@ class MinorWorkspaceDialog(QDialog):
         self.sanitary_form = QFormLayout(self.sanitary)
         self.tabs.addTab(self.sanitary, "2. Información sanitaria")
         self.stays = QTableWidget(0, 5)
+        configure_table_auto_resize(self.stays)
         self.stays.setHorizontalHeaderLabels(['ID', 'Ingreso', 'Salida', 'Estado', 'Motivo'])
         self.stays.setColumnHidden(0, True)
         self.stays.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.stays.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.events = QTableWidget(0, 5)
+        configure_table_auto_resize(self.events)
         self.events.setHorizontalHeaderLabels(['ID', 'Fecha', 'Acontecimiento', 'Descripción', 'Autor'])
         self.events.setColumnHidden(0, True)
         self.events.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -202,6 +205,7 @@ class MinorWorkspaceDialog(QDialog):
         documents_info.setWordWrap(True)
         documents_layout.addWidget(documents_info)
         self.documents_table = QTableWidget(0, 5)
+        configure_table_auto_resize(self.documents_table)
         self.documents_table.setHorizontalHeaderLabels(['Documento', 'Categoría', 'Archivo', 'Versión', 'Caducidad'])
         self.documents_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.documents_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -717,6 +721,7 @@ class ExpedientesDialog(QDialog):
         self.summary.setStyleSheet("color: #53677D; padding: 2px 1px 6px 1px;")
         layout.addWidget(self.summary)
         self.table = QTableWidget(0, 5)
+        configure_table_auto_resize(self.table)
         self.table.setHorizontalHeaderLabels(["NIF/NIE", "Nombre", "Estado expediente", "Estancia", "Ingreso"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
