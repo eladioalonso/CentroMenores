@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidget,
     QTableWidgetItem, QHeaderView, QTextEdit, QVBoxLayout,
 )
+from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import select
 
 from gestion_centro.domain.models import (
@@ -95,6 +96,7 @@ class IncidentReportsDialog(QDialog):
         layout.addWidget(refresh)
 
         self.table = QTableWidget(0, 6)
+        configure_table_auto_resize(self.table)
         self.table.setHorizontalHeaderLabels(
             ["Incluir", "Fecha y hora", "Menor(es)", "Apartado", "Anotación del parte", "Educador"]
         )
