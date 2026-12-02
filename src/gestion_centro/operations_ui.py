@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QPushButton, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox,
     QDateEdit, QDateTimeEdit, QCheckBox, QHBoxLayout, QInputDialog,
 )
+from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import select
 
 from gestion_centro.persistence.database import session_scope
@@ -61,6 +62,7 @@ class AuthorizationsDialog(QDialog):
         self.save_button.clicked.connect(self.save)
         layout.addWidget(self.save_button)
         self.table = QTableWidget(0, 5)
+        configure_table_auto_resize(self.table)
         self.table.setHorizontalHeaderLabels(["Tipo", "Alcance", "Emisor", "Vigencia", "Estado"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -222,6 +224,7 @@ class OutingsDialog(QDialog):
         self.create_button.clicked.connect(self.create)
         layout.addWidget(self.create_button)
         self.table = QTableWidget(0, 4)
+        configure_table_auto_resize(self.table)
         self.table.setHorizontalHeaderLabels(["Destino", "Salida prevista", "Estado", "Regreso real"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
