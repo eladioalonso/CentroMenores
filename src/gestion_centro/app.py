@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QTableWidget, QTableWidgetItem, QHeaderView, QInputDialog, QComboBox,
     QDateTimeEdit, QDateEdit, QTextEdit, QFileDialog, QCheckBox, QTabWidget, QGridLayout, QFrame,
 )
+from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import func, select
 
 from gestion_centro.auth.models import UserAccount, AccessAudit
@@ -163,6 +164,7 @@ class AccountManagementDialog(QDialog):
         self.resize(760, 420)
         layout = QVBoxLayout(self)
         self.table = QTableWidget(0, 4)
+        configure_table_auto_resize(self.table)
         self.table.setHorizontalHeaderLabels(["Profesional", "Usuario", "Perfil", "Estado"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -378,6 +380,7 @@ class AgendaDialog(QDialog):
         layout.addLayout(filters)
 
         self.table = QTableWidget(0, 5)
+        configure_table_auto_resize(self.table)
         self.table.setHorizontalHeaderLabels(["Fecha", "Tipo / título", "Estado", "Asignación", "Responsable"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -476,6 +479,7 @@ class CommunicationsDialog(QDialog):
         intro.setObjectName("formIntro")
         layout.addWidget(intro)
         self.table = QTableWidget(0, 4)
+        configure_table_auto_resize(self.table)
         self.table.setHorizontalHeaderLabels(["Título", "Estado", "Última actualización", "Creada por"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -694,6 +698,7 @@ class DocumentsDialog(QDialog):
         save.clicked.connect(self.save_document)
         layout.addWidget(save)
         self.table = QTableWidget(0, 5)
+        configure_table_auto_resize(self.table)
         self.table.setHorizontalHeaderLabels(["Título", "Categoría", "Archivo", "Versión", "Caducidad"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
