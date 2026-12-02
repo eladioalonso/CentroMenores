@@ -559,16 +559,19 @@ def test_simple_minor_fields_and_daily_shift_details_are_persisted_and_audited()
         high = record_diary_entry(
             session, actor_account_id=actor.id, diary_date=date(2026, 11, 23),
             shift="morning", category="admission", content="Alta ficticia",
-            happened_at=moment,
+            happened_at=moment, now=moment,
         )
         low = record_diary_entry(
             session, actor_account_id=actor.id, diary_date=date(2026, 11, 23),
             shift="afternoon", category="discharge", content="Baja ficticia",
-            happened_at=moment,
+            happened_at=moment, now=moment,
         )
         assert high.category == "admission"
         assert low.category == "discharge"
-        close_diary_day(session, actor_account_id=actor.id, diary_date=date(2026, 11, 23))
+        close_diary_day(
+            session, actor_account_id=actor.id, diary_date=date(2026, 11, 23),
+            now=moment,
+        )
         with pytest.raises(ValueError, match="motivo"):
             update_diary_day_details(
                 session, actor_account_id=actor.id, diary_date=date(2026, 11, 23),
