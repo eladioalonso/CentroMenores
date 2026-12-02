@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QPushButton, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox,
     QDateEdit, QHBoxLayout, QInputDialog, QTabWidget, QWidget, QLabel, QDialogButtonBox, QCheckBox,
 )
+from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import select
 
 from gestion_centro.persistence.database import session_scope
@@ -68,12 +69,14 @@ class EducationDialog(StaySelectorDialog):
         add.clicked.connect(self.create_goal)
         self.body.addWidget(add)
         self.goals = QTableWidget(0, 3)
+        configure_table_auto_resize(self.goals)
         self.goals.setHorizontalHeaderLabels(["Objetivo", "Estado", "Fecha objetivo"])
         self.goals.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.goals.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.goals.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.body.addWidget(self.goals)
         self.updates = QTableWidget(0, 7)
+        configure_table_auto_resize(self.updates)
         self.updates.setHorizontalHeaderLabels(["ID", "Fecha", "Área", "Observación", "Actuación", "Respuesta / seguimiento", "Autor"])
         self.updates.setColumnHidden(0, True)
         self.updates.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -89,12 +92,14 @@ class EducationDialog(StaySelectorDialog):
             b = QPushButton(label); b.clicked.connect(callback); actions.addWidget(b)
         self.body.addLayout(actions)
         self.schools = QTableWidget(0, 4)
+        configure_table_auto_resize(self.schools)
         self.schools.setHorizontalHeaderLabels(["Centro", "Curso", "Desde", "Hasta"])
         self.schools.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.schools.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.schools.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.body.addWidget(self.schools)
         self.school_records = QTableWidget(0, 5)
+        configure_table_auto_resize(self.school_records)
         self.school_records.setHorizontalHeaderLabels(["ID", "Fecha", "Tipo", "Descripción", "Autor"])
         self.school_records.setColumnHidden(0, True)
         self.school_records.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -616,6 +621,7 @@ class HealthDialog(StaySelectorDialog):
         medication_tab = QWidget()
         medication_layout = QVBoxLayout(medication_tab)
         self.plans = QTableWidget(0, 5)
+        configure_table_auto_resize(self.plans)
         self.plans.setHorizontalHeaderLabels(["Medicamento", "Dosis prescrita", "Pauta", "Vigencia", "Ingreso / estado"])
         self.plans.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.plans.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -649,6 +655,7 @@ class HealthDialog(StaySelectorDialog):
         filters.addStretch(1)
         administration_layout.addLayout(filters)
         self.administrations = QTableWidget(0, 7)
+        configure_table_auto_resize(self.administrations)
         self.administrations.setHorizontalHeaderLabels(["Hora prevista", "Turno", "Medicamento", "Dosis", "Estado", "Motivo / nota", "Registrado por"])
         self.administrations.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.administrations.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -669,6 +676,7 @@ class HealthDialog(StaySelectorDialog):
         vaccine_tab = QWidget()
         vaccine_layout = QVBoxLayout(vaccine_tab)
         self.vaccines = QTableWidget(0, 8)
+        configure_table_auto_resize(self.vaccines)
         self.vaccines.setHorizontalHeaderLabels([
             "Vacuna", "Fecha", "Dosis", "Fabricante", "Producto", "Lote",
             "Centro / profesional", "Justificante",
@@ -684,6 +692,7 @@ class HealthDialog(StaySelectorDialog):
         vaccine_hint.setWordWrap(True)
         vaccine_layout.addWidget(vaccine_hint)
         self.vaccine_reviews = QTableWidget(0, 7)
+        configure_table_auto_resize(self.vaccine_reviews)
         self.vaccine_reviews.setHorizontalHeaderLabels(
             ["Vacuna / referencia", "Categoría", "Estado", "Fecha orientativa", "Fecha de revisión", "Revisado por", "Fundamento"]
         )
@@ -892,6 +901,7 @@ class HealthDialog(StaySelectorDialog):
         hint.setWordWrap(True)
         layout.addWidget(hint)
         table = QTableWidget(len(versions), 4)
+        configure_table_auto_resize(table)
         table.setHorizontalHeaderLabels(["Fecha y hora", "Profesional", "Datos anteriores", "Datos guardados"])
         table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         table.setWordWrap(True)
@@ -910,7 +920,6 @@ class HealthDialog(StaySelectorDialog):
             ]
             for col, value in enumerate(values):
                 table.setItem(row, col, QTableWidgetItem(value))
-            table.setRowHeight(row, 92)
         layout.addWidget(table)
         close = QPushButton("Cerrar")
         close.clicked.connect(dialog.accept)
@@ -1110,6 +1119,7 @@ class HealthDialog(StaySelectorDialog):
         hint.setWordWrap(True)
         layout.addWidget(hint)
         table = QTableWidget(len(versions), 4)
+        configure_table_auto_resize(table)
         table.setHorizontalHeaderLabels(["Fecha y hora", "Profesional", "Datos anteriores", "Datos guardados"])
         table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         table.setWordWrap(True)
@@ -1132,7 +1142,6 @@ class HealthDialog(StaySelectorDialog):
             ]
             for col, value in enumerate(values):
                 table.setItem(row_index, col, QTableWidgetItem(value))
-            table.setRowHeight(row_index, 110)
         layout.addWidget(table)
         close = QPushButton("Cerrar")
         close.clicked.connect(dialog.accept)
@@ -1273,6 +1282,7 @@ class HealthDialog(StaySelectorDialog):
         dialog.resize(900, 500)
         layout = QVBoxLayout(dialog)
         table = QTableWidget(len(versions), 4)
+        configure_table_auto_resize(table)
         table.setHorizontalHeaderLabels(["Fecha", "Profesional", "Datos anteriores", "Datos nuevos"])
         table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -1330,6 +1340,7 @@ class HealthDialog(StaySelectorDialog):
         layout.addWidget(source_label)
 
         table = QTableWidget(0, 6)
+        configure_table_auto_resize(table)
         table.setHorizontalHeaderLabels(["Vacuna", "Tipo de referencia", "Dosis / secuencia documental", "Edad / población", "Categoría", "Notas y condiciones de la fuente"])
         table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -1431,6 +1442,7 @@ class HealthDialog(StaySelectorDialog):
         dialog.resize(950, 520)
         layout = QVBoxLayout(dialog)
         table = QTableWidget(len(versions), 4)
+        configure_table_auto_resize(table)
         table.setHorizontalHeaderLabels(["Fecha y hora", "Profesional", "Datos anteriores", "Datos guardados"])
         table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         table.setWordWrap(True)
