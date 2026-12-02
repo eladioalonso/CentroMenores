@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QFormLayout, QDateEdit, QPushButton,
     QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, QMessageBox,
 )
+from gestion_centro.ui_helpers import configure_table_auto_resize
 from PySide6.QtCore import QDate
 
 from gestion_centro.persistence.database import session_scope
@@ -34,6 +35,7 @@ class ReportsDialog(QDialog):
         generate.clicked.connect(self.generate)
         layout.addWidget(generate)
         self.table = QTableWidget(0, 2)
+        configure_table_auto_resize(self.table)
         self.table.setHorizontalHeaderLabels(["Indicador agregado", "Valor"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
