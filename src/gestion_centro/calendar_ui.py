@@ -125,11 +125,12 @@ class CalendarDialog(ResizableDialog):
                     rows.extend(
                         (x.starts_at.strftime("%d/%m/%Y %H:%M"), x.kind,
                          x.title, x.description or "", x.status,
-                         "Equipo" if x.assignment_scope == "team" else "Individual", None)
+                         "Equipo" if x.assignment_scope == "team" else "Individual", None,
+                         x.starts_at.isoformat())
                         for x in items
                     )
                 if self.health_access and kind in ("", "treatment"):
-                    plans = session.scalars(
+                    plans = session.execute(
                         select(MedicationPlan, Minor)
                         .join(Minor, Minor.id == MedicationPlan.minor_id)
                         .where(
@@ -159,8 +160,9 @@ class CalendarDialog(ResizableDialog):
                             f"{plan.starts_on:%d/%m/%Y} – {end_label}",
                             "Tratamiento médico", plan.medication_name, description,
                             plan_status, resident, ("treatment", minor.id),
+                            plan.starts_on.isoformat(),
                         ))
-            rows.sort(key=lambda row: row[0])
+            rows.sort(key=lambda row: row[7])
             self.caption.setText(
                 f"{start:%d/%m/%Y} – {(end - timedelta(days=1)):%d/%m/%Y} · {len(rows)} elementos"
             )
