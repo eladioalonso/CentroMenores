@@ -48,7 +48,7 @@ def configure_table_auto_resize(table: QTableWidget) -> QTableWidget:
         section_header.setSortIndicator(column, widget._active_sort_order)
         widget.sortItems(column, widget._active_sort_order)
 
-    def schedule_sort_refresh(widget=table):
+    def schedule_sort_refresh(*_args, widget=table):
         if widget._active_sort_column is None or widget._sort_refresh_pending:
             return
         widget._sort_refresh_pending = True
