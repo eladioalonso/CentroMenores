@@ -2,6 +2,7 @@
 from datetime import date, datetime, timezone
 import json
 
+from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtCore import Qt, QDate, QDateTime
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QFormLayout, QComboBox, QLineEdit, QTextEdit,
@@ -31,7 +32,7 @@ from gestion_centro.domain.health_service import (
 )
 
 
-class StaySelectorDialog(QDialog):
+class StaySelectorDialog(ResizableDialog):
     def __init__(self, factory, title, stay_id=None):
         super().__init__()
         self.factory = factory
