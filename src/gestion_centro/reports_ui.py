@@ -1,6 +1,7 @@
 """Interfaz de estadísticas agregadas."""
 from pathlib import Path
 
+from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QFormLayout, QDateEdit, QPushButton,
     QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, QMessageBox,
@@ -13,7 +14,7 @@ from gestion_centro.domain.reports import aggregate_statistics, export_statistic
 from gestion_centro.domain.report_exports import export_pdf, export_docx
 
 
-class ReportsDialog(QDialog):
+class ReportsDialog(ResizableDialog):
     def __init__(self, factory, actor_id):
         super().__init__()
         self.factory, self.actor_id = factory, actor_id
