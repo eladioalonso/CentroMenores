@@ -44,3 +44,20 @@ def test_table_rows_grow_to_show_wrapped_multiline_text():
     assert first_height > table.verticalHeader().minimumSectionSize()
     assert table.rowHeight(0) > first_height
     table.close()
+
+
+def test_table_columns_sort_when_header_is_clicked():
+    app = _application()
+    table = QTableWidget(2, 1)
+    configure_table_auto_resize(table)
+    table.setItem(0, 0, QTableWidgetItem("Zeta"))
+    table.setItem(1, 0, QTableWidgetItem("Alfa"))
+
+    table.horizontalHeader().sectionClicked.emit(0)
+    app.processEvents()
+    assert table.item(0, 0).text() == "Alfa"
+
+    table.horizontalHeader().sectionClicked.emit(0)
+    app.processEvents()
+    assert table.item(0, 0).text() == "Zeta"
+    table.close()
