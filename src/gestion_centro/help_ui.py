@@ -1,4 +1,5 @@
 """Ayuda integrada y guía operativa de la aplicación."""
+from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QTextBrowser, QPushButton
 
 
@@ -48,7 +49,7 @@ y solicita soporte. No manipules directamente la base de datos.</p>
 """
 
 
-class HelpDialog(QDialog):
+class HelpDialog(ResizableDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Ayuda y preguntas frecuentes")
