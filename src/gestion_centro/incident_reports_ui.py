@@ -3,6 +3,7 @@ from datetime import datetime
 from pathlib import Path
 
 from docx import Document
+from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
     QComboBox, QDateEdit, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
@@ -38,7 +39,7 @@ def _local_datetime(value: datetime) -> datetime:
     return value.astimezone()
 
 
-class IncidentReportsDialog(QDialog):
+class IncidentReportsDialog(ResizableDialog):
     """Selecciona hechos, guarda borradores y conserva versiones emitidas."""
 
     def __init__(self, factory, actor_id):
