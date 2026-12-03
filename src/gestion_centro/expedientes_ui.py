@@ -107,8 +107,11 @@ class NewMinorDialog(ResizableDialog):
         field = QDateEdit()
         field.setCalendarPopup(True)
         field.setDisplayFormat("dd/MM/yyyy")
+        field.setKeyboardTracking(False)
         field.setMinimumDate(QDate(1900, 1, 1))
         field.setSpecialValueText("No indicada")
+        # La fecha mínima representa un valor vacío, no una fecha real de enero de 1900.
+        # QDateEdit mantiene la edición directa por teclado además del calendario.
         field.setDate(field.minimumDate())
         return field
 
