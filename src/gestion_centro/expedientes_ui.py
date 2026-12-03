@@ -288,11 +288,34 @@ class MinorWorkspaceDialog(ResizableDialog):
                 ("Enfermería asignada", health_profile.nurse if health_profile else None),
                 ("Enfermedades y tratamientos", health_profile.clinical_history if health_profile else None),
             ]
+            card_expired = bool(
+                health_profile and health_profile.health_card_expires_on
+                and health_profile.health_card_expires_on < date.today()
+            )
+            inactive = not minor.active
             for form_widget, fields in ((self.personal_form, general_fields), (self.sanitary_form, sanitary_fields)):
                 while form_widget.rowCount():
                     form_widget.removeRow(0)
                 for label, value in fields:
-                    form_widget.addRow(label, QLabel(value or "—"))
+                    value_label = QLabel(value or "—")
+                    value_label.setWordWrap(True)
+                    if inactive or (label == "Fecha de caducidad" and card_expired):
+                        value_label.setStyleSheet(
+                            "background-color: #FCE8E8; color: #7F1D1D; padding: 5px; border-radius: 3px;"
+                        )
+                    form_widget.addRow(label, value_label)
+            if inactive or card_expired:
+                alerts = []
+                if inactive:
+                    alerts.append("EXPEDIENTE DE BAJA")
+                if card_expired:
+                    alerts.append("TARJETA SANITARIA CADUCADA")
+                alert_banner = QLabel(" · ".join(alerts))
+                alert_banner.setWordWrap(True)
+                alert_banner.setStyleSheet(
+                    "background-color: #FCE8E8; color: #7F1D1D; font-weight: 600; padding: 8px; border-radius: 4px;"
+                )
+                self.personal_form.insertRow(0, "Aviso", alert_banner)
             health_management = QPushButton("Gestionar medicación, administraciones y vacunas")
             health_management.clicked.connect(self.open_health)
             self.sanitary_form.addRow(health_management)
@@ -792,6 +815,11 @@ class ExpedientesDialog(ResizableDialog):
                              documents_opener=self.documents_opener).exec()
         self.refresh()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        # Recalcular alertas cada vez que el listado vuelve a mostrarse.
+        self.refresh()
+
     def refresh(self):
         term = self.search.text().strip().casefold()
         minor_status = self.status_filter.currentData()
@@ -830,18 +858,22 @@ class ExpedientesDialog(ResizableDialog):
                         name, "Activo" if minor.active else "Inactivo",
                         ("Activa" if stay.status == "active" else "Cerrada") if stay else "Sin ingresos",
                         stay.started_on.strftime("%d/%m/%Y") if stay else "—",
-                        (not minor.active) or card_expired))
+                        (not minor.active) or card_expired,
+                        stay.started_on.isoformat() if stay else ""))
         self.summary.setText(
             f"{len(rows)} resultado(s) · {len({row[0] for row in rows})} expediente(s)"
         )
         self.table.setRowCount(len(rows))
         for i, row in enumerate(rows):
-            minor_id, stay_id, *display, alert_row = row
+            minor_id, stay_id, *row_values = row
+            *display, alert_row, stay_sort_value = row_values
             for col, value in enumerate(display):
                 cell = SortableTableWidgetItem(value)
                 if alert_row:
-                    # Rojo muy claro: alerta visible sin comprometer el contraste del texto.
+                    # Reaplicar fondo y primer plano en cada reconstrucción de la tabla.
                     cell.setBackground(QColor("#FCE8E8"))
+                    cell.setForeground(QColor("#7F1D1D"))
+                    cell.setToolTip("Expediente de baja y/o tarjeta sanitaria caducada")
                 if col == 0:
                     cell.setData(Qt.ItemDataRole.UserRole, (minor_id, stay_id))
                 elif col == 2:
@@ -850,9 +882,7 @@ class ExpedientesDialog(ResizableDialog):
                     cell.set_sort_value({"Activa": 0, "Cerrada": 1, "Sin ingresos": 2}.get(value, 3))
                 elif col == 4:
                     # ISO para ordenar cronológicamente, aunque se muestre DD/MM/AAAA.
-                    matching_stay = next((candidate for candidate in stays
-                                          if candidate.id == stay_id), None)
-                    cell.set_sort_value(matching_stay.started_on.isoformat() if matching_stay else "")
+                    cell.set_sort_value(stay_sort_value)
                 self.table.setItem(i, col, cell)
 
     def selected(self):
