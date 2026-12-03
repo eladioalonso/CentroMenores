@@ -4,7 +4,8 @@ from PySide6.QtWidgets import QDialog, QVBoxLayout, QTextBrowser, QPushButton
 
 
 HELP_HTML = """
-<h2>Gestión del Centro · Guía de uso</h2>
+<h2>Gestión del Centro · Pabellón Hermano Eladio</h2>
+<p><b>Centro Asistencial:</b> Pabellón Hermano Eladio · Calle Músico Granados 10, 52004 Melilla.</p>
 <p><b>Estado:</b> versión de desarrollo. No introducir datos reales hasta la validación
 funcional, técnica, jurídica y de protección de datos por la entidad responsable.</p>
 <h3>Primer inicio</h3>
