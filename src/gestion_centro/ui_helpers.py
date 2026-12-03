@@ -1,6 +1,6 @@
 """Helpers de presentación para tablas con contenido multilínea."""
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QDialog, QHeaderView, QTableWidget, QTableWidgetItem
 
 
@@ -25,27 +25,49 @@ class SortableTableWidgetItem(QTableWidgetItem):
 
 
 def configure_table_auto_resize(table: QTableWidget) -> QTableWidget:
-    """Ajusta automáticamente la altura de las filas al texto visible.
+    """Ajusta filas al texto y conserva el criterio de ordenación al actualizar.
 
-    Se vuelve a calcular al insertar filas o modificar el contenido, evitando
-    que las descripciones largas queden cortadas o se oculten con puntos.
+    La ordenación se aplica después de terminar de rellenar las celdas. Así Qt
+    no desplaza filas mientras la pantalla está reconstruyendo sus contenidos.
     """
     table.setWordWrap(True)
-    # La ordenación se ejecuta al pulsar el encabezado, no durante el rellenado.
-    # Así se evita que Qt desplace filas mientras todavía se están creando sus celdas.
     header = table.horizontalHeader()
     header.setSectionsClickable(True)
     header.setSortIndicatorShown(True)
-    table._column_sort_orders = {}
+
+    # El criterio activo pertenece a la tabla y sobrevive a sus reconstrucciones.
+    table._active_sort_column = None
+    table._active_sort_order = Qt.SortOrder.AscendingOrder
+    table._sort_refresh_pending = False
+
+    def apply_pending_sort(widget=table, section_header=header):
+        widget._sort_refresh_pending = False
+        column = widget._active_sort_column
+        if column is None or column >= widget.columnCount():
+            return
+        section_header.setSortIndicator(column, widget._active_sort_order)
+        widget.sortItems(column, widget._active_sort_order)
+
+    def schedule_sort_refresh(widget=table):
+        if widget._active_sort_column is None or widget._sort_refresh_pending:
+            return
+        widget._sort_refresh_pending = True
+        # Se ejecuta al volver al bucle de eventos, una vez insertadas todas
+        # las celdas de la actualización actual.
+        QTimer.singleShot(0, apply_pending_sort)
 
     def sort_column(column, widget=table, section_header=header):
-        previous = widget._column_sort_orders.get(column)
-        order = (Qt.SortOrder.DescendingOrder
-                 if previous == Qt.SortOrder.AscendingOrder
-                 else Qt.SortOrder.AscendingOrder)
-        widget._column_sort_orders[column] = order
-        section_header.setSortIndicator(column, order)
-        widget.sortItems(column, order)
+        if widget._active_sort_column == column:
+            widget._active_sort_order = (
+                Qt.SortOrder.DescendingOrder
+                if widget._active_sort_order == Qt.SortOrder.AscendingOrder
+                else Qt.SortOrder.AscendingOrder
+            )
+        else:
+            widget._active_sort_column = column
+            widget._active_sort_order = Qt.SortOrder.AscendingOrder
+        section_header.setSortIndicator(column, widget._active_sort_order)
+        widget.sortItems(column, widget._active_sort_order)
 
     header.sectionClicked.connect(sort_column)
     table.setTextElideMode(Qt.TextElideMode.ElideNone)
@@ -57,9 +79,11 @@ def configure_table_auto_resize(table: QTableWidget) -> QTableWidget:
     model.dataChanged.connect(
         lambda *_args, widget=table: widget.resizeRowsToContents()
     )
+    model.dataChanged.connect(schedule_sort_refresh)
     model.rowsInserted.connect(
         lambda *_args, widget=table: widget.resizeRowsToContents()
     )
+    model.rowsInserted.connect(schedule_sort_refresh)
     model.layoutChanged.connect(
         lambda *_args, widget=table: widget.resizeRowsToContents()
     )
