@@ -1,6 +1,7 @@
 """Interfaz básica de diario e incidencias con autoría y cierre trazable."""
 from datetime import datetime, timezone
 
+from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtCore import QDate, QDateTime, Qt
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QFormLayout, QHBoxLayout, QDateEdit, QDateTimeEdit,
@@ -20,7 +21,7 @@ from gestion_centro.domain.service import (
 from gestion_centro.domain.documents_service import list_active_stays, list_document_stays
 
 
-class DiaryDialog(QDialog):
+class DiaryDialog(ResizableDialog):
     CATEGORIES = {
         "Actividades realizadas en el día": "activity",
         "Comportamientos positivos": "positive",
