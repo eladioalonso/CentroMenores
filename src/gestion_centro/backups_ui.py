@@ -1,6 +1,7 @@
 """Interfaz de copias de seguridad para administración."""
 from pathlib import Path
 
+from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QPushButton, QLabel, QListWidget, QMessageBox,
     QFileDialog, QHBoxLayout,
@@ -10,7 +11,7 @@ from gestion_centro.persistence.database import session_scope
 from gestion_centro.auth.models import AccessAudit, UserAccount
 
 
-class BackupDialog(QDialog):
+class BackupDialog(ResizableDialog):
     def __init__(self, paths, factory, actor_id):
         super().__init__()
         self.paths, self.factory, self.actor_id = paths, factory, actor_id
