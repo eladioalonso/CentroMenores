@@ -3,6 +3,7 @@ from datetime import date, datetime, timezone
 
 from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtCore import Qt, QDate, QDateTime
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QDialog, QDialogButtonBox, QVBoxLayout, QHBoxLayout, QFormLayout, QLineEdit, QPushButton,
     QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox, QInputDialog,
@@ -779,6 +780,10 @@ class ExpedientesDialog(ResizableDialog):
         stay_status = self.stay_filter.currentData()
         with session_scope(self.factory) as session:
             minors = session.scalars(select(Minor).order_by(Minor.family_names, Minor.given_names)).all()
+            health_profiles = {
+                profile.minor_id: profile
+                for profile in session.scalars(select(HealthProfile)).all()
+            }
             rows = []
             for minor in minors:
                 if minor_status == "active" and not minor.active:
@@ -788,6 +793,11 @@ class ExpedientesDialog(ResizableDialog):
                 name = f"{minor.given_names} {minor.family_names}"
                 if term and term not in (minor.nif_nie or "").casefold() and term not in (minor.passport_number or "").casefold() and term not in name.casefold():
                     continue
+                profile = health_profiles.get(minor.id)
+                card_expired = bool(
+                    profile and profile.health_card_expires_on
+                    and profile.health_card_expires_on < date.today()
+                )
                 stays = sorted(minor.stays, key=lambda x: x.sequence_number, reverse=True)
                 if stay_status == "none":
                     selected_stays = [] if stays else [None]
@@ -801,15 +811,19 @@ class ExpedientesDialog(ResizableDialog):
                     rows.append((minor.id, stay.id if stay else None, minor.nif_nie or "—",
                         name, "Activo" if minor.active else "Inactivo",
                         ("Activa" if stay.status == "active" else "Cerrada") if stay else "Sin ingresos",
-                        stay.started_on.strftime("%d/%m/%Y") if stay else "—"))
+                        stay.started_on.strftime("%d/%m/%Y") if stay else "—",
+                        (not minor.active) or card_expired))
         self.summary.setText(
             f"{len(rows)} resultado(s) · {len({row[0] for row in rows})} expediente(s)"
         )
         self.table.setRowCount(len(rows))
         for i, row in enumerate(rows):
-            minor_id, stay_id, *display = row
+            minor_id, stay_id, *display, alert_row = row
             for col, value in enumerate(display):
                 cell = SortableTableWidgetItem(value)
+                if alert_row:
+                    # Rojo muy claro: alerta visible sin comprometer el contraste del texto.
+                    cell.setBackground(QColor("#FCE8E8"))
                 if col == 0:
                     cell.setData(Qt.ItemDataRole.UserRole, (minor_id, stay_id))
                 elif col == 2:
