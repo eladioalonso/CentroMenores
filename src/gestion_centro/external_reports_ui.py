@@ -1,4 +1,5 @@
 """Interfaz de informes externos con selección explícita y doble revisión."""
+from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QFormLayout, QComboBox, QLineEdit, QTextEdit, QLabel,
@@ -14,7 +15,7 @@ from gestion_centro.domain.external_reports_service import (
 from gestion_centro.domain.documents_service import list_active_stays, list_valid_authorizations
 
 
-class ExternalReportsDialog(QDialog):
+class ExternalReportsDialog(ResizableDialog):
     FIELDS = [
         ("Datos identificativos básicos", "identity_basic"),
         ("Fechas de estancia", "stay_dates"),
