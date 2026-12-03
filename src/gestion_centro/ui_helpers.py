@@ -40,9 +40,9 @@ def configure_table_auto_resize(table: QTableWidget) -> QTableWidget:
 
     def sort_column(column, widget=table, section_header=header):
         previous = widget._column_sort_orders.get(column)
-        order = (QHeaderView.SortIndicatorOrder.DescendingOrder
-                 if previous == QHeaderView.SortIndicatorOrder.AscendingOrder
-                 else QHeaderView.SortIndicatorOrder.AscendingOrder)
+        order = (Qt.SortOrder.DescendingOrder
+                 if previous == Qt.SortOrder.AscendingOrder
+                 else Qt.SortOrder.AscendingOrder)
         widget._column_sort_orders[column] = order
         section_header.setSortIndicator(column, order)
         widget.sortItems(column, order)
