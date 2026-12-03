@@ -23,6 +23,17 @@ from gestion_centro.domain.service import (
 )
 
 
+def _date_editor(value=None):
+    """Selector de fecha uniforme: formato español y entrada manual."""
+    field = QDateEdit()
+    field.setCalendarPopup(True)
+    field.setDisplayFormat("dd/MM/yyyy")
+    field.setKeyboardTracking(False)
+    selected = value or date.today()
+    field.setDate(QDate(selected.year, selected.month, selected.day))
+    return field
+
+
 class NewMinorDialog(ResizableDialog):
     """Alta de menor con los campos de la ficha simplificada."""
 
@@ -298,7 +309,8 @@ class MinorWorkspaceDialog(ResizableDialog):
                     self.documents_table.setItem(row, col, QTableWidgetItem(value))
             self.stays.setRowCount(len(stays))
             for row, stay in enumerate(stays):
-                vals = [stay.id, str(stay.started_on), str(stay.ended_on or '—'),
+                vals = [stay.id, stay.started_on.strftime('%d/%m/%Y'),
+                        stay.ended_on.strftime('%d/%m/%Y') if stay.ended_on else '—',
                         'Activa' if stay.status == 'active' else 'Cerrada', stay.closure_reason or '—']
                 for col, value in enumerate(vals):
                     cell = QTableWidgetItem(str(value))
@@ -339,14 +351,12 @@ class MinorWorkspaceDialog(ResizableDialog):
         dialog = QDialog(self)
         dialog.setWindowTitle('Modificar estancia')
         form = QFormLayout(dialog)
-        started = QDateEdit(QDate(values[0].year, values[0].month, values[0].day))
-        started.setCalendarPopup(True)
+        started = _date_editor(values[0])
         status = QComboBox()
         status.addItem('Activa', 'active')
         status.addItem('Cerrada', 'closed')
         status.setCurrentIndex(max(0, status.findData(values[2])))
-        ended = QDateEdit(QDate.currentDate())
-        ended.setCalendarPopup(True)
+        ended = _date_editor(values[1] or date.today())
         no_end = QCheckBox('Sin fecha de salida')
         if values[1]:
             ended.setDate(QDate(values[1].year, values[1].month, values[1].day))
@@ -486,11 +496,19 @@ class MinorWorkspaceDialog(ResizableDialog):
             return active.id if active else (stays[0].id if stays else None)
 
     def new_stay(self):
-        value, ok = QInputDialog.getText(self, 'Nuevo ingreso', 'Fecha de ingreso (DD/MM/AAAA):', text=date.today().strftime('%d/%m/%Y'))
-        if not ok:
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Nuevo ingreso")
+        form = QFormLayout(dialog)
+        start_field = _date_editor()
+        form.addRow("Fecha de ingreso", start_field)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
-            start = datetime.strptime(value, '%d/%m/%Y').date()
+            start = start_field.date().toPython()
             with session_scope(self.factory) as session:
                 open_stay(session, actor_account_id=self.actor_id, minor_id=self.minor_id, started_on=start)
             self.refresh()
@@ -867,11 +885,19 @@ class ExpedientesDialog(ResizableDialog):
         if not minor_id:
             QMessageBox.information(self, "Selecciona expediente", "Selecciona primero un menor.")
             return
-        start, ok = QInputDialog.getText(self, "Nuevo ingreso", "Fecha de ingreso (DD/MM/AAAA):",
-            text=date.today().strftime("%d/%m/%Y"))
-        if not ok: return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Nuevo ingreso")
+        form = QFormLayout(dialog)
+        start_field = _date_editor()
+        form.addRow("Fecha de ingreso", start_field)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
         try:
-            start_date = datetime.strptime(start, "%d/%m/%Y").date()
+            start_date = start_field.date().toPython()
             with session_scope(self.factory) as session:
                 open_stay(session, actor_account_id=self.actor_id, minor_id=minor_id, started_on=start_date)
             self.refresh()
