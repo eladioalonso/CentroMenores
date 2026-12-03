@@ -1199,6 +1199,19 @@ class MainWindow(QMainWindow):
             dashboard_layout.addWidget(refresh_button, 0, Qt.AlignmentFlag.AlignLeft)
             dashboard_layout.addStretch(1)
             refresh_dashboard()
+
+            # Actualiza los indicadores periódicamente y al volver al resumen.
+            # Así los cambios realizados en otros módulos se reflejan sin pulsar
+            # manualmente el botón de actualización.
+            dashboard_timer = QTimer(self)
+            dashboard_timer.setInterval(10_000)
+            dashboard_timer.timeout.connect(refresh_dashboard)
+            dashboard_timer.start()
+            tabs.currentChanged.connect(
+                lambda index: refresh_dashboard()
+                if tabs.widget(index) is dashboard_scroll else None
+            )
+            self.dashboard_refresh_timer = dashboard_timer
         else:
             dashboard = QWidget()
             tabs.addTab(dashboard, "Inicio")
