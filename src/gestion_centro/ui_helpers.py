@@ -1,7 +1,7 @@
 """Helpers de presentación para tablas con contenido multilínea."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHeaderView, QTableWidget, QTableWidgetItem
+from PySide6.QtWidgets import QDialog, QHeaderView, QTableWidget, QTableWidgetItem
 
 
 class SortableTableWidgetItem(QTableWidgetItem):
@@ -65,3 +65,16 @@ def configure_table_auto_resize(table: QTableWidget) -> QTableWidget:
     )
     table.resizeRowsToContents()
     return table
+
+
+class ResizableDialog(QDialog):
+    """Ventana de trabajo con controles nativos para minimizar y maximizar."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setWindowFlags(
+            self.windowFlags()
+            | Qt.WindowType.WindowMinimizeButtonHint
+            | Qt.WindowType.WindowMaximizeButtonHint
+        )
+        self.setSizeGripEnabled(True)
