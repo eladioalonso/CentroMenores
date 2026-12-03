@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 from datetime import timezone
 
+from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtCore import QDate
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QPushButton, QTableWidget, QTableWidgetItem,
@@ -14,7 +15,7 @@ from gestion_centro.auth.models import AccessAudit, UserAccount
 from gestion_centro.auth.service import list_audit_events
 
 
-class AuditDialog(QDialog):
+class AuditDialog(ResizableDialog):
     """Consulta de auditoría restringida a administradores activos."""
 
     def __init__(self, factory, actor_id):
@@ -75,7 +76,7 @@ class AuditDialog(QDialog):
             QMessageBox.warning(self, "No se pudo consultar la auditoría", str(exc))
 
 
-class MaintenanceDialog(QDialog):
+class MaintenanceDialog(ResizableDialog):
     def __init__(self, paths, factory, actor_id):
         super().__init__()
         self.paths, self.factory, self.actor_id = paths, factory, actor_id
