@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
     QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox, QInputDialog,
     QLabel, QDateEdit, QTabWidget, QWidget, QTextEdit, QScrollArea, QComboBox, QDateTimeEdit, QDialogButtonBox, QCheckBox, QGridLayout,
 )
-from gestion_centro.ui_helpers import configure_table_auto_resize
+from gestion_centro.ui_helpers import configure_table_auto_resize, SortableTableWidgetItem
 from sqlalchemy import select
 
 from gestion_centro.persistence.database import session_scope
@@ -728,7 +728,6 @@ class ExpedientesDialog(QDialog):
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().setVisible(False)
-        self.table.setSortingEnabled(False)
         layout.addWidget(self.table)
         actions = QHBoxLayout()
         for label, callback in [
@@ -787,9 +786,18 @@ class ExpedientesDialog(QDialog):
         for i, row in enumerate(rows):
             minor_id, stay_id, *display = row
             for col, value in enumerate(display):
-                cell = QTableWidgetItem(value)
+                cell = SortableTableWidgetItem(value)
                 if col == 0:
                     cell.setData(Qt.ItemDataRole.UserRole, (minor_id, stay_id))
+                elif col == 2:
+                    cell.set_sort_value(0 if value == "Activo" else 1)
+                elif col == 3:
+                    cell.set_sort_value({"Activa": 0, "Cerrada": 1, "Sin ingresos": 2}.get(value, 3))
+                elif col == 4:
+                    # ISO para ordenar cronológicamente, aunque se muestre DD/MM/AAAA.
+                    matching_stay = next((candidate for candidate in stays
+                                          if candidate.id == stay_id), None)
+                    cell.set_sort_value(matching_stay.started_on.isoformat() if matching_stay else "")
                 self.table.setItem(i, col, cell)
 
     def selected(self):
