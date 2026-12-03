@@ -1,17 +1,17 @@
 """Calendario diario, semanal, mensual y anual sobre la agenda común."""
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta
 
-from gestion_centro.ui_helpers import ResizableDialog
+from gestion_centro.ui_helpers import ResizableDialog, configure_table_auto_resize
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QComboBox, QDateEdit, QPushButton,
+    QVBoxLayout, QHBoxLayout, QComboBox, QDateEdit, QPushButton,
     QTableWidget, QTableWidgetItem, QHeaderView, QLabel, QMessageBox,
 )
-from gestion_centro.ui_helpers import configure_table_auto_resize
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from gestion_centro.persistence.database import session_scope
-from gestion_centro.domain.models import AgendaItem
+from gestion_centro.domain.models import AgendaItem, Minor
+from gestion_centro.domain.health import MedicationPlan
 from gestion_centro.domain.service import list_agenda_items, has_health_access
 
 
@@ -24,7 +24,7 @@ class CalendarDialog(ResizableDialog):
         with session_scope(factory) as session:
             self.health_access = has_health_access(session, actor_account_id=actor_id)
         self.setWindowTitle("Calendario del centro")
-        self.resize(980, 620)
+        self.resize(1100, 680)
         layout = QVBoxLayout(self)
         controls = QHBoxLayout()
         self.view = QComboBox()
@@ -42,10 +42,11 @@ class CalendarDialog(ResizableDialog):
             self.kind.addItem(label, value)
         if self.health_access:
             self.kind.addItem("Vacunas", "vaccine")
+            self.kind.addItem("Tratamientos médicos", "treatment")
         self.status = QComboBox()
         self.status.addItem("Todos los estados", "")
-        for label, value in [("Pendiente","pending"),("En curso","in_progress"),
-                             ("Atendido","done"),("Cancelado","cancelled")]:
+        for label, value in [("Pendiente", "pending"), ("En curso", "in_progress"),
+                             ("Atendido", "done"), ("Cancelado", "cancelled")]:
             self.status.addItem(label, value)
         refresh = QPushButton("Actualizar")
         refresh.clicked.connect(self.refresh)
@@ -61,10 +62,23 @@ class CalendarDialog(ResizableDialog):
         layout.addWidget(self.caption)
         self.table = QTableWidget(0, 6)
         configure_table_auto_resize(self.table)
-        self.table.setHorizontalHeaderLabels(["Fecha y hora", "Tipo", "Título", "Descripción", "Estado", "Asignación"])
+        self.table.setHorizontalHeaderLabels(
+            ["Fecha / vigencia", "Tipo", "Título", "Descripción", "Estado", "Asignación"]
+        )
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         layout.addWidget(self.table)
+        if self.health_access:
+            actions = QHBoxLayout()
+            self.manage_treatment = QPushButton("Gestionar tratamiento seleccionado")
+            self.manage_treatment.clicked.connect(self.open_selected_treatment)
+            actions.addWidget(self.manage_treatment)
+            actions.addStretch(1)
+            layout.addLayout(actions)
+            self.table.cellDoubleClicked.connect(
+                lambda _row, _column: self.open_selected_treatment()
+            )
         self.refresh()
 
     def period(self):
@@ -84,28 +98,96 @@ class CalendarDialog(ResizableDialog):
             end = start.replace(year=start.year + 1)
         return start, end
 
+    @staticmethod
+    def _treatment_status(plan, today):
+        if not plan.active:
+            return "Inactivo"
+        if plan.starts_on > today:
+            return "Programado"
+        if plan.ends_on and plan.ends_on < today:
+            return "Finalizado"
+        return "En curso"
+
     def refresh(self):
         start, end = self.period()
         start_dt = datetime.combine(start, time.min).astimezone()
         end_dt = datetime.combine(end, time.min).astimezone()
         kind, status = self.kind.currentData(), self.status.currentData()
+        rows = []
         try:
             with session_scope(self.factory) as session:
-                items = list_agenda_items(session, actor_account_id=self.actor_id,
-                    start=start_dt, end=end_dt - timedelta(microseconds=1),
-                    kind=kind or None, status=status or None)
-                rows = [(x.starts_at, x.kind, x.title, x.description or "", x.status,
-                         "Equipo" if x.assignment_scope == "team" else "Individual") for x in items]
-            self.caption.setText(f"{start:%d/%m/%Y} – {(end - timedelta(days=1)):%d/%m/%Y} · {len(rows)} elementos")
+                if kind != "treatment":
+                    items = list_agenda_items(
+                        session, actor_account_id=self.actor_id,
+                        start=start_dt, end=end_dt - timedelta(microseconds=1),
+                        kind=kind or None, status=status or None,
+                    )
+                    rows.extend(
+                        (x.starts_at.strftime("%d/%m/%Y %H:%M"), x.kind,
+                         x.title, x.description or "", x.status,
+                         "Equipo" if x.assignment_scope == "team" else "Individual", None)
+                        for x in items
+                    )
+                if self.health_access and kind in ("", "treatment"):
+                    plans = session.scalars(
+                        select(MedicationPlan, Minor)
+                        .join(Minor, Minor.id == MedicationPlan.minor_id)
+                        .where(
+                            MedicationPlan.starts_on < end,
+                            or_(MedicationPlan.ends_on.is_(None), MedicationPlan.ends_on >= start),
+                        )
+                        .order_by(MedicationPlan.starts_on, Minor.family_names, Minor.given_names)
+                    ).all()
+                    today = date.today()
+                    status_filter = {
+                        "pending": "Programado", "in_progress": "En curso",
+                        "done": "Finalizado", "cancelled": "Inactivo",
+                    }.get(status)
+                    for plan, minor in plans:
+                        plan_status = self._treatment_status(plan, today)
+                        if status_filter and plan_status != status_filter:
+                            continue
+                        end_label = plan.ends_on.strftime("%d/%m/%Y") if plan.ends_on else "Sin fecha final"
+                        resident = f"{minor.given_names} {minor.family_names}"
+                        description = (
+                            f"Residente: {resident} · Dosis: {plan.prescribed_dose} · "
+                            f"Pauta: {plan.schedule_text} · Prescriptor: {plan.prescriber_reference}"
+                        )
+                        if plan.instructions:
+                            description += f" · Indicaciones: {plan.instructions}"
+                        rows.append((
+                            f"{plan.starts_on:%d/%m/%Y} – {end_label}",
+                            "Tratamiento médico", plan.medication_name, description,
+                            plan_status, resident, ("treatment", minor.id),
+                        ))
+            rows.sort(key=lambda row: row[0])
+            self.caption.setText(
+                f"{start:%d/%m/%Y} – {(end - timedelta(days=1)):%d/%m/%Y} · {len(rows)} elementos"
+            )
             self.table.setRowCount(len(rows))
             for i, values in enumerate(rows):
-                dt = values[0]
-                try:
-                    local_dt = dt.astimezone()
-                except (ValueError, AttributeError):
-                    local_dt = dt
-                display = [local_dt.strftime("%d/%m/%Y %H:%M"), *values[1:]]
-                for j, value in enumerate(display):
-                    self.table.setItem(i, j, QTableWidgetItem(str(value)))
+                for j, value in enumerate(values[:6]):
+                    cell = QTableWidgetItem(str(value))
+                    if j == 0 and values[6]:
+                        cell.setData(Qt.ItemDataRole.UserRole, values[6])
+                    self.table.setItem(i, j, cell)
         except (ValueError, PermissionError) as exc:
             QMessageBox.warning(self, "No se pudo cargar el calendario", str(exc))
+
+    def open_selected_treatment(self):
+        if not self.health_access:
+            return
+        row = self.table.currentRow()
+        item = self.table.item(row, 0) if row >= 0 else None
+        metadata = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if not metadata or metadata[0] != "treatment":
+            QMessageBox.information(
+                self, "Selecciona un tratamiento",
+                "Selecciona una fila de tratamiento médico para abrir su expediente sanitario.",
+            )
+            return
+        from gestion_centro.care_ui import HealthDialog
+        HealthDialog(
+            self.factory, self.actor_id, minor_id=metadata[1]
+        ).exec()
+        self.refresh()
