@@ -1,6 +1,7 @@
 """Calendario diario, semanal, mensual y anual sobre la agenda común."""
 from datetime import datetime, time, timedelta, timezone
 
+from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QComboBox, QDateEdit, QPushButton,
@@ -14,7 +15,7 @@ from gestion_centro.domain.models import AgendaItem
 from gestion_centro.domain.service import list_agenda_items, has_health_access
 
 
-class CalendarDialog(QDialog):
+class CalendarDialog(ResizableDialog):
     VIEWS = {"Día": "day", "Semana": "week", "Mes": "month", "Año": "year"}
 
     def __init__(self, factory, actor_id):
