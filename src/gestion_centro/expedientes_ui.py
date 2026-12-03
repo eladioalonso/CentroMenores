@@ -78,7 +78,10 @@ class NewMinorDialog(ResizableDialog):
             with session_scope(factory) as session:
                 profiles = session.scalars(select(HealthProfile)).all()
             for widget, attribute in ((self.health_center, "health_center"), (self.physician, "physician"), (self.nurse, "nurse")):
-                widget.addItems(sorted({str(getattr(profile, attribute)).strip() for profile in profiles if getattr(profile, attribute) and str(getattr(profile, attribute)).strip()}, key=str.casefold))
+                values = sorted({str(getattr(profile, attribute)).strip() for profile in profiles if getattr(profile, attribute) and str(getattr(profile, attribute)).strip()}, key=str.casefold)
+                widget.addItem("", None)
+                widget.addItems(values)
+                widget.setCurrentIndex(0)
         self.clinical_history = QTextEdit()
         self.clinical_history.setMinimumHeight(100)
         for label, widget in [
@@ -662,7 +665,9 @@ class MinorWorkspaceDialog(ResizableDialog):
                     with session_scope(self.factory) as session:
                         profiles = session.scalars(select(HealthProfile)).all()
                     attribute = key
-                    field.addItems(sorted({str(getattr(profile, attribute)).strip() for profile in profiles if getattr(profile, attribute) and str(getattr(profile, attribute)).strip()}, key=str.casefold))
+                    values = sorted({str(getattr(profile, attribute)).strip() for profile in profiles if getattr(profile, attribute) and str(getattr(profile, attribute)).strip()}, key=str.casefold)
+                    field.addItem("", None)
+                    field.addItems(values)
                     field.setCurrentText(value or "")
                 else:
                     field = QLineEdit(value or "")
