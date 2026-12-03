@@ -591,7 +591,9 @@ class HealthDialog(StaySelectorDialog):
             profiles = session.scalars(select(HealthProfile)).all()
         for widget, attribute in ((self.health_center, "health_center"), (self.physician, "physician"), (self.nurse, "nurse")):
             values = sorted({str(getattr(profile, attribute)).strip() for profile in profiles if getattr(profile, attribute) and str(getattr(profile, attribute)).strip()}, key=str.casefold)
+            widget.addItem("", None)
             widget.addItems(values)
+            widget.setCurrentIndex(0)
         self.health_card_expiry = QDateEdit(QDate.currentDate())
         self.health_card_expiry.setCalendarPopup(True)
         self.no_health_card_expiry = QCheckBox("Sin fecha de caducidad indicada")
