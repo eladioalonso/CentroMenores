@@ -1,6 +1,7 @@
 """Interfaces de autorizaciones y salidas."""
 from datetime import date, datetime, timezone
 
+from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtCore import Qt, QDate, QDateTime
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QFormLayout, QComboBox, QLineEdit, QTextEdit,
@@ -20,7 +21,7 @@ from gestion_centro.domain.documents_service import (
 )
 
 
-class AuthorizationsDialog(QDialog):
+class AuthorizationsDialog(ResizableDialog):
     TYPES = {
         "General": "general", "Visitas familiares": "family_visit",
         "Salidas": "outing", "Actividades": "activity",
@@ -184,7 +185,7 @@ class AuthorizationsDialog(QDialog):
             QMessageBox.warning(self, "No se pudo revocar", str(exc))
 
 
-class OutingsDialog(QDialog):
+class OutingsDialog(ResizableDialog):
     KINDS = {"Familiar": "family", "Actividad": "activity", "Escolar": "school",
              "Sanitaria": "health", "Gestión": "administrative", "Otra": "other"}
 
