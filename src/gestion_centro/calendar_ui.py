@@ -189,7 +189,9 @@ class CalendarDialog(ResizableDialog):
             )
             return
         from gestion_centro.care_ui import HealthDialog
-        HealthDialog(
+        dialog = HealthDialog(
             self.factory, self.actor_id, minor_id=metadata[1]
-        ).exec()
+        )
+        dialog.tabs.setCurrentIndex(1)
+        dialog.exec()
         self.refresh()
