@@ -10,6 +10,7 @@ import shutil
 from pathlib import Path
 from uuid import uuid4
 
+from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtCore import QEvent, QObject, QTimer, Qt, QLockFile, QDateTime, QDate, QUrl
 from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtWidgets import (
@@ -182,7 +183,7 @@ class IdleMonitor(QObject):
 
 
 
-class AccountManagementDialog(QDialog):
+class AccountManagementDialog(ResizableDialog):
     def __init__(self, factory, actor_id: str) -> None:
         super().__init__()
         self.factory, self.actor_id = factory, actor_id
@@ -324,7 +325,7 @@ class AccountManagementDialog(QDialog):
             QMessageBox.warning(self, "No se pudo cambiar el estado", str(exc))
 
 
-class AgendaDialog(QDialog):
+class AgendaDialog(ResizableDialog):
     """Agenda compartida con asignación individual y filtros básicos."""
 
     KIND_LABELS = {
@@ -491,7 +492,7 @@ class AgendaDialog(QDialog):
             QMessageBox.warning(self, "No se pudo cambiar el estado", str(exc))
 
 
-class CommunicationsDialog(QDialog):
+class CommunicationsDialog(ResizableDialog):
     """Bandeja compartida con lectura cronológica, papelera y reapertura admin."""
     def __init__(self, factory, actor_id: str) -> None:
         super().__init__()
@@ -669,7 +670,7 @@ class CommunicationsDialog(QDialog):
             QMessageBox.warning(self, "No se pudo reabrir", str(exc))
 
 
-class DocumentsDialog(QDialog):
+class DocumentsDialog(ResizableDialog):
     """Registro y consulta de documentos personales con almacenamiento portable."""
     CATEGORIES = {
         "Identificación": "identity", "Sanitaria": "health",
