@@ -868,14 +868,32 @@ class ExpedientesDialog(ResizableDialog):
         if not values["given_names"].strip() or not values["family_names"].strip():
             QMessageBox.warning(self, "Datos incompletos", "El nombre y los apellidos son obligatorios.")
             return
-        open_now = QMessageBox.question(self, "Primer ingreso",
-            "¿Registrar también una estancia activa desde hoy?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        stay_dialog = QDialog(self)
+        stay_dialog.setWindowTitle("Primer ingreso")
+        stay_form = QFormLayout(stay_dialog)
+        register_stay = QCheckBox("Registrar también una estancia activa")
+        register_stay.setChecked(True)
+        stay_start = _date_editor()
+        stay_start.setEnabled(True)
+        register_stay.toggled.connect(stay_start.setEnabled)
+        stay_form.addRow(register_stay)
+        stay_form.addRow("Fecha de ingreso", stay_start)
+        stay_buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
+        )
+        stay_buttons.accepted.connect(stay_dialog.accept)
+        stay_buttons.rejected.connect(stay_dialog.reject)
+        stay_form.addRow(stay_buttons)
+        if stay_dialog.exec() != QDialog.DialogCode.Accepted:
+            return
         try:
             with session_scope(self.factory) as session:
                 minor = create_minor(session, actor_account_id=self.actor_id, **values)
-                if open_now == QMessageBox.StandardButton.Yes:
-                    open_stay(session, actor_account_id=self.actor_id, minor_id=minor.id, started_on=date.today())
+                if register_stay.isChecked():
+                    open_stay(
+                        session, actor_account_id=self.actor_id, minor_id=minor.id,
+                        started_on=stay_start.date().toPython(),
+                    )
             self.refresh()
         except (ValueError, PermissionError) as exc:
             QMessageBox.warning(self, "No se pudo crear", str(exc))
