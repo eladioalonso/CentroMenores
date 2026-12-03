@@ -584,9 +584,14 @@ class HealthDialog(StaySelectorDialog):
         profile_layout = QVBoxLayout(profile_tab)
         form = QFormLayout()
         self.cip = QLineEdit()
-        self.health_center = QLineEdit()
-        self.physician = QLineEdit()
-        self.nurse = QLineEdit()
+        self.health_center = QComboBox(); self.health_center.setEditable(True)
+        self.physician = QComboBox(); self.physician.setEditable(True)
+        self.nurse = QComboBox(); self.nurse.setEditable(True)
+        with session_scope(factory) as session:
+            profiles = session.scalars(select(HealthProfile)).all()
+        for widget, attribute in ((self.health_center, "health_center"), (self.physician, "physician"), (self.nurse, "nurse")):
+            values = sorted({str(getattr(profile, attribute)).strip() for profile in profiles if getattr(profile, attribute) and str(getattr(profile, attribute)).strip()}, key=str.casefold)
+            widget.addItems(values)
         self.health_card_expiry = QDateEdit(QDate.currentDate())
         self.health_card_expiry.setCalendarPopup(True)
         self.no_health_card_expiry = QCheckBox("Sin fecha de caducidad indicada")
@@ -730,7 +735,7 @@ class HealthDialog(StaySelectorDialog):
         minor_id = self.stay.currentData()
         if not minor_id:
             self.resident_context.setText("Selecciona un residente para consultar su información sanitaria.")
-            self.cip.clear(); self.health_center.clear(); self.physician.clear(); self.nurse.clear()
+            self.cip.clear(); self.health_center.setCurrentText(""); self.physician.setCurrentText(""); self.nurse.setCurrentText("")
             self.clinical_history.clear(); self.allergies.clear(); self.conditions.clear(); self.emergency.clear()
             self.no_health_card_expiry.setChecked(True)
             self.plans.setRowCount(0); self.administrations.setRowCount(0); self.vaccines.setRowCount(0); self.vaccine_reviews.setRowCount(0)
@@ -793,9 +798,9 @@ class HealthDialog(StaySelectorDialog):
                 "no se pueden registrar administraciones de medicación."
             )
         self.cip.setText((profile.cip or "") if profile else "")
-        self.health_center.setText((profile.health_center or "") if profile else "")
-        self.physician.setText((profile.physician or "") if profile else "")
-        self.nurse.setText((profile.nurse or "") if profile else "")
+        self.health_center.setCurrentText((profile.health_center or "") if profile else "")
+        self.physician.setCurrentText((profile.physician or "") if profile else "")
+        self.nurse.setCurrentText((profile.nurse or "") if profile else "")
         self.clinical_history.setPlainText((profile.clinical_history or "") if profile else "")
         if profile and profile.health_card_expires_on:
             expiry = profile.health_card_expires_on
@@ -938,8 +943,8 @@ class HealthDialog(StaySelectorDialog):
                     allergies=self.allergies.toPlainText(),
                     relevant_conditions=self.conditions.toPlainText(),
                     emergency_instructions=self.emergency.toPlainText(),
-                    cip=self.cip.text(), health_center=self.health_center.text(),
-                    physician=self.physician.text(), nurse=self.nurse.text(),
+                    cip=self.cip.text(), health_center=self.health_center.currentText(),
+                    physician=self.physician.currentText(), nurse=self.nurse.currentText(),
                     health_card_expires_on=(
                         None if self.no_health_card_expiry.isChecked()
                         else self.health_card_expiry.date().toPython()
