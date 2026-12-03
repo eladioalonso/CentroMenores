@@ -1,6 +1,7 @@
 """Consulta y gestión básica de expedientes y estancias."""
 from datetime import date, datetime, timezone
 
+from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtCore import Qt, QDate, QDateTime
 from PySide6.QtWidgets import (
     QDialog, QDialogButtonBox, QVBoxLayout, QHBoxLayout, QFormLayout, QLineEdit, QPushButton,
@@ -20,7 +21,7 @@ from gestion_centro.domain.service import (
 )
 
 
-class NewMinorDialog(QDialog):
+class NewMinorDialog(ResizableDialog):
     """Alta de menor con los campos de la ficha simplificada."""
 
     def __init__(self, parent=None):
@@ -141,7 +142,7 @@ class NewMinorDialog(QDialog):
         }
 
 
-class MinorWorkspaceDialog(QDialog):
+class MinorWorkspaceDialog(ResizableDialog):
     def __init__(self, factory, actor_id, minor_id, parent=None, documents_opener=None):
         super().__init__(parent)
         self.factory, self.actor_id, self.minor_id = factory, actor_id, minor_id
@@ -685,7 +686,7 @@ class MinorWorkspaceDialog(QDialog):
         except (ValueError, PermissionError) as exc:
             QMessageBox.warning(self, "No se pudo modificar", str(exc))
 
-class ExpedientesDialog(QDialog):
+class ExpedientesDialog(ResizableDialog):
     def __init__(self, factory, actor_id, documents_opener=None):
         super().__init__()
         self.factory, self.actor_id = factory, actor_id
