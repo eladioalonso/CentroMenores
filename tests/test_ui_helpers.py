@@ -1,6 +1,7 @@
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QTableWidget, QTableWidgetItem
 
-from gestion_centro.ui_helpers import configure_table_auto_resize
+from gestion_centro.ui_helpers import configure_table_auto_resize, ResizableDialog
 
 
 _APP = None
@@ -61,3 +62,13 @@ def test_table_columns_sort_when_header_is_clicked():
     app.processEvents()
     assert table.item(0, 0).text() == "Zeta"
     table.close()
+
+
+def test_work_dialogs_expose_native_maximize_and_minimize_controls():
+    app = _application()
+    dialog = ResizableDialog()
+    flags = dialog.windowFlags()
+    assert flags & Qt.WindowType.WindowMaximizeButtonHint
+    assert flags & Qt.WindowType.WindowMinimizeButtonHint
+    assert dialog.isSizeGripEnabled()
+    dialog.close()
