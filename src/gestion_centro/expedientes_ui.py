@@ -14,6 +14,7 @@ from sqlalchemy import select
 from gestion_centro.persistence.database import session_scope
 from gestion_centro.domain.models import Minor, Stay, Event, EventStayLink, MinorPersonalDataVersion
 from gestion_centro.domain.documents_service import list_documents
+from gestion_centro.domain.health import HealthProfile
 from gestion_centro.domain.health_service import read_health_profile
 from gestion_centro.domain.service import (
     create_minor, open_stay, close_stay, record_event, update_stay, revise_event,
@@ -24,7 +25,7 @@ from gestion_centro.domain.service import (
 class NewMinorDialog(ResizableDialog):
     """Alta de menor con los campos de la ficha simplificada."""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, factory=None):
         super().__init__(parent)
         self.setWindowTitle("Nuevo expediente")
         self.resize(760, 760)
@@ -70,9 +71,14 @@ class NewMinorDialog(ResizableDialog):
         self.cip = QLineEdit()
         self.card_issued = self._date_field()
         self.card_expires = self._date_field()
-        self.health_center = QLineEdit()
-        self.physician = QLineEdit()
-        self.nurse = QLineEdit()
+        self.health_center = QComboBox(); self.health_center.setEditable(True)
+        self.physician = QComboBox(); self.physician.setEditable(True)
+        self.nurse = QComboBox(); self.nurse.setEditable(True)
+        if factory is not None:
+            with session_scope(factory) as session:
+                profiles = session.scalars(select(HealthProfile)).all()
+            for widget, attribute in ((self.health_center, "health_center"), (self.physician, "physician"), (self.nurse, "nurse")):
+                widget.addItems(sorted({str(getattr(profile, attribute)).strip() for profile in profiles if getattr(profile, attribute) and str(getattr(profile, attribute)).strip()}, key=str.casefold))
         self.clinical_history = QTextEdit()
         self.clinical_history.setMinimumHeight(100)
         for label, widget in [
@@ -135,9 +141,9 @@ class NewMinorDialog(ResizableDialog):
             "cip": self.cip.text(),
             "health_card_issued_on": self._optional_date(self.card_issued),
             "health_card_expires_on": self._optional_date(self.card_expires),
-            "health_center": self.health_center.text(),
-            "physician": self.physician.text(),
-            "nurse": self.nurse.text(),
+            "health_center": self.health_center.currentText(),
+            "physician": self.physician.currentText(),
+            "nurse": self.nurse.currentText(),
             "clinical_history": self.clinical_history.toPlainText(),
         }
 
@@ -648,7 +654,15 @@ class MinorWorkspaceDialog(ResizableDialog):
                 ("physician", "Facultativo asignado", health_profile.physician if health_profile else None),
                 ("nurse", "Enfermería asignada", health_profile.nurse if health_profile else None),
             ]:
-                field = QLineEdit(value or "")
+                if key == "health_center" or key == "physician" or key == "nurse":
+                    field = QComboBox(); field.setEditable(True)
+                    with session_scope(self.factory) as session:
+                        profiles = session.scalars(select(HealthProfile)).all()
+                    attribute = key
+                    field.addItems(sorted({str(getattr(profile, attribute)).strip() for profile in profiles if getattr(profile, attribute) and str(getattr(profile, attribute)).strip()}, key=str.casefold))
+                    field.setCurrentText(value or "")
+                else:
+                    field = QLineEdit(value or "")
                 health_controls[key] = field
                 sanitary_form.addRow(label, field)
             issued = NewMinorDialog._date_field()
@@ -671,7 +685,7 @@ class MinorWorkspaceDialog(ResizableDialog):
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
             values = {key: field.text() for key, field in controls.items()}
-            values.update({key: field.text() for key, field in health_controls.items()})
+            values.update({key: (field.currentText() if isinstance(field, QComboBox) else field.text()) for key, field in health_controls.items()})
             values["sex"] = sex.currentData()
             values["birth_date"] = birth.date().toPython() if birth.date() > birth.minimumDate() else None
             values["health_card_issued_on"] = issued.date().toPython() if issued.date() > issued.minimumDate() else None
@@ -807,7 +821,7 @@ class ExpedientesDialog(ResizableDialog):
         return item.data(Qt.ItemDataRole.UserRole) if item else (None, None)
 
     def new_minor(self):
-        dialog = NewMinorDialog(self)
+        dialog = NewMinorDialog(self, self.factory)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         values = dialog.values()
