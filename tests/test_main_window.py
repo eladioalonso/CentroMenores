@@ -52,8 +52,8 @@ def test_educator_sees_all_ordinary_modules():
     try:
         labels = _button_labels(window)
         expected = {
-            "Inicio", "Parte diario / Calendario", "Información del menor",
-            "Abrir ficha de un menor", "Calendario de actividades y citas",
+            "Inicio", "Parte diario", "Calendario", "Información del menor",
+            "Abrir ficha de un menor",
         }
         assert expected <= labels
         assert "Administración" not in labels
@@ -67,8 +67,8 @@ def test_administrator_sees_ordinary_and_administration_modules():
     try:
         labels = _button_labels(window)
         expected = {
-            "Inicio", "Parte diario / Calendario", "Información del menor",
-            "Abrir ficha de un menor", "Calendario de actividades y citas",
+            "Inicio", "Parte diario", "Calendario", "Información del menor",
+            "Abrir ficha de un menor",
             "Administración", "Administrar cuentas", "Copias de seguridad",
             "Mantenimiento y diagnóstico", "Estadísticas y memoria",
         }
@@ -82,10 +82,10 @@ def test_navigation_is_grouped_by_daily_work_and_secondary_functions():
         tabs = window.findChild(QTabWidget)
         assert tabs is not None
         assert [tabs.tabText(i) for i in range(tabs.count())] == [
-            "Inicio", "Parte diario / Calendario", "Información del menor"
+            "Inicio", "Parte diario", "Calendario", "Información del menor"
         ]
         nav = [button.text() for button in window.findChildren(QPushButton, "navigationButton")]
-        assert nav == ["Inicio", "Parte diario / Calendario", "Información del menor"]
+        assert nav == ["Inicio", "Parte diario", "Calendario", "Información del menor"]
         assert not tabs.tabBar().isVisible()
     finally:
         window.close()
@@ -94,10 +94,10 @@ def test_administration_is_separate_tab_only_for_admin():
     educator = _window(Role.EDUCATOR)
     admin = _window(Role.ADMIN)
     try:
-        assert educator.findChild(QTabWidget).count() == 3
-        assert admin.findChild(QTabWidget).count() == 4
-        assert admin.findChild(QTabWidget).tabText(3) == "Administración"
-        assert len(admin.findChild(QTabWidget).widget(3).findChildren(QPushButton)) == 4
+        assert educator.findChild(QTabWidget).count() == 4
+        assert admin.findChild(QTabWidget).count() == 5
+        assert admin.findChild(QTabWidget).tabText(4) == "Administración"
+        assert len(admin.findChild(QTabWidget).widget(4).findChildren(QPushButton)) == 4
     finally:
         educator.close()
         admin.close()
