@@ -1262,23 +1262,29 @@ class MainWindow(QMainWindow):
             layout.addStretch(1)
 
         if factory is not None and account_id is not None:
-            daily = QWidget()
-            tabs.addTab(daily, "Parte diario / Calendario")
-            daily_layout = QVBoxLayout(daily)
-            daily_actions = QHBoxLayout()
-            calendar_button = QPushButton("Calendario de actividades y citas")
-            calendar_button.clicked.connect(lambda: open_workspace_tab("Calendario", lambda: CalendarDialog(factory, account_id), "calendario"))
-            daily_actions.addWidget(calendar_button)
-            daily_actions.addStretch(1)
-            daily_layout.addLayout(daily_actions)
+            diary_page = QWidget()
+            tabs.addTab(diary_page, "Parte diario")
+            diary_layout = QVBoxLayout(diary_page)
             if callable(factory):
                 diary_panel = DiaryDialog(factory, account_id)
-                diary_panel.setParent(daily)
+                diary_panel.setParent(diary_page)
                 diary_panel.setWindowFlags(Qt.WindowType.Widget)
-                daily_layout.addWidget(diary_panel)
+                diary_layout.addWidget(diary_panel)
                 diary_panel.show()
             else:
-                daily_layout.addWidget(QLabel("El parte diario estará disponible al iniciar una sesión de trabajo."))
+                diary_layout.addWidget(QLabel("El parte diario estará disponible al iniciar una sesión de trabajo."))
+
+            calendar_page = QWidget()
+            tabs.addTab(calendar_page, "Calendario")
+            calendar_layout = QVBoxLayout(calendar_page)
+            if callable(factory):
+                calendar_panel = CalendarDialog(factory, account_id)
+                calendar_panel.setParent(calendar_page)
+                calendar_panel.setWindowFlags(Qt.WindowType.Widget)
+                calendar_layout.addWidget(calendar_panel)
+                calendar_panel.show()
+            else:
+                calendar_layout.addWidget(QLabel("El calendario estará disponible al iniciar una sesión de trabajo."))
 
             minor_info_page = QWidget()
             tabs.addTab(minor_info_page, "Información del menor")
@@ -1286,7 +1292,7 @@ class MainWindow(QMainWindow):
                 ("Abrir ficha de un menor", "Consulta y actualiza los datos generales, sanitarios y documentos escaneados desde una única ficha.", lambda: open_workspace_tab("Expedientes", lambda: ExpedientesDialog(factory, account_id, documents_opener=lambda minor_id: open_workspace_tab(f"Documentos · {minor_id[:8]}", lambda: DocumentsDialog(factory, account_id, paths, minor_id=minor_id), f"documentos:{minor_id}")), "expedientes")),
             ])
         else:
-            for label in ("Parte diario / Calendario", "Información del menor"):
+            for label in ("Parte diario", "Calendario", "Información del menor"):
                 placeholder = QWidget()
                 tabs.addTab(placeholder, label)
                 placeholder_layout = QVBoxLayout(placeholder)
@@ -1309,11 +1315,12 @@ class MainWindow(QMainWindow):
         # para el contenido del apartado seleccionado.
         sidebar_items = [
             ("Inicio", 0),
-            ("Parte diario / Calendario", 1),
-            ("Información del menor", 2),
+            ("Parte diario", 1),
+            ("Calendario", 2),
+            ("Información del menor", 3),
         ]
-        if role is Role.ADMIN and tabs.count() > 3:
-            sidebar_items.append(("Administración", 3))
+        if role is Role.ADMIN and tabs.count() > 4:
+            sidebar_items.append(("Administración", 4))
         for label, page_index in sidebar_items:
             nav_button = QPushButton(label)
             nav_button.setObjectName("navigationButton")
