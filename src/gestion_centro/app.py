@@ -1183,7 +1183,7 @@ class MainWindow(QMainWindow):
                 lambda: open_workspace_tab("Salidas", lambda: OutingsDialog(factory, account_id), "salidas"))
             dashboard_card(1, 1, "incidents", "Incidencias abiertas",
                 "Incidencias formales pendientes de cierre.",
-                lambda: open_workspace_tab("Parte diario", lambda: DiaryDialog(factory, account_id), "diario"))
+                lambda: tabs.setCurrentWidget(diary_page))
             dashboard_card(2, 0, "tasks", "Tareas vencidas",
                 "Tareas pendientes o en curso cuya fecha ya ha pasado.",
                 lambda: open_workspace_tab("Agenda", lambda: AgendaDialog(factory, account_id), "agenda"))
