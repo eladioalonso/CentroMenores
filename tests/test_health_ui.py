@@ -1,10 +1,11 @@
-from PySide6.QtWidgets import QApplication
+from datetime import date\n\nfrom PySide6.QtWidgets import QApplication
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from gestion_centro.auth.service import Role, create_professional_account
 from gestion_centro.care_ui import HealthDialog, TreatmentsDialog
-from gestion_centro.domain.service import create_minor\nfrom gestion_centro.domain.health_service import add_medication_plan
+from gestion_centro.domain.service import create_minor
+from gestion_centro.domain.health_service import add_medication_plan
 from gestion_centro.persistence.base import Base
 
 
@@ -94,7 +95,7 @@ def test_treatments_workspace_shows_full_names_for_linked_minors():
                 session, actor_account_id=actor.id, minor_id=minor.id,
                 medication_name="Tratamiento compartido", prescribed_dose="1 unidad",
                 schedule_text="Dos veces al día", prescriber_reference="Prescripción de prueba",
-                starts_on=__import__("datetime").date(2026, 1, 1),
+                starts_on=date(2026, 1, 1),
                 schedules=[("08:00", "morning"), ("20:00", "night")],
             )
         actor_id = actor.id
