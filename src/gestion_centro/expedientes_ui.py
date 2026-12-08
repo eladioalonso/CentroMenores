@@ -23,6 +23,19 @@ from gestion_centro.domain.service import (
 )
 
 
+
+
+def _uppercase_input(field: QLineEdit) -> None:
+    """Convierte identificadores introducidos por el usuario a mayúsculas."""
+    def normalize(value: str) -> None:
+        upper = value.upper()
+        if value != upper:
+            position = field.cursorPosition()
+            field.setText(upper)
+            field.setCursorPosition(position)
+    field.textEdited.connect(normalize)
+    field.setText(field.text().upper())
+
 def _date_editor(value=None):
     """Selector de fecha uniforme: formato español y entrada manual."""
     field = QDateEdit()
@@ -64,6 +77,7 @@ class NewMinorDialog(ResizableDialog):
         self.address.setMaximumHeight(70)
         self.postal_code = QLineEdit()
         self.nif_nie = QLineEdit()
+        _uppercase_input(self.nif_nie)
         self.email = QLineEdit()
         self.mobile_phone = QLineEdit()
         for label, widget in [
@@ -81,6 +95,7 @@ class NewMinorDialog(ResizableDialog):
         sanitary = QWidget()
         sanitary_form = QFormLayout(sanitary)
         self.cip = QLineEdit()
+        _uppercase_input(self.cip)
         self.card_issued = self._date_field()
         self.card_expires = self._date_field()
         self.health_center = QComboBox(); self.health_center.setEditable(True)
@@ -153,10 +168,10 @@ class NewMinorDialog(ResizableDialog):
             "nationality": self.nationality.text(),
             "address": self.address.toPlainText(),
             "postal_code": self.postal_code.text(),
-            "nif_nie": self.nif_nie.text(),
+            "nif_nie": self.nif_nie.text().strip().upper(),
             "email": self.email.text(),
             "mobile_phone": self.mobile_phone.text(),
-            "cip": self.cip.text(),
+            "cip": self.cip.text().strip().upper(),
             "health_card_issued_on": self._optional_date(self.card_issued),
             "health_card_expires_on": self._optional_date(self.card_expires),
             "health_center": self.health_center.currentText(),
@@ -669,6 +684,8 @@ class MinorWorkspaceDialog(ResizableDialog):
                 ("mobile_phone", "Nº teléfono móvil", minor.mobile_phone),
             ]:
                 field = QLineEdit(value or "")
+                if key == "nif_nie":
+                    _uppercase_input(field)
                 controls[key] = field
                 personal_form.addRow(label, field)
             sex = QComboBox()
@@ -713,6 +730,8 @@ class MinorWorkspaceDialog(ResizableDialog):
                     field.setCurrentText(value or "")
                 else:
                     field = QLineEdit(value or "")
+                    if key == "cip":
+                        _uppercase_input(field)
                 health_controls[key] = field
                 sanitary_form.addRow(label, field)
             issued = NewMinorDialog._date_field()
@@ -734,8 +753,8 @@ class MinorWorkspaceDialog(ResizableDialog):
             layout.addWidget(buttons)
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
-            values = {key: field.text() for key, field in controls.items()}
-            values.update({key: (field.currentText() if isinstance(field, QComboBox) else field.text()) for key, field in health_controls.items()})
+            values = {key: (field.text().strip().upper() if key == "nif_nie" else field.text()) for key, field in controls.items()}
+            values.update({key: (field.currentText() if isinstance(field, QComboBox) else (field.text().strip().upper() if key == "cip" else field.text())) for key, field in health_controls.items()})
             values["sex"] = sex.currentData()
             values["birth_date"] = birth.date().toPython() if birth.date() > birth.minimumDate() else None
             values["health_card_issued_on"] = issued.date().toPython() if issued.date() > issued.minimumDate() else None
