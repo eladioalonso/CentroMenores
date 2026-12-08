@@ -4,12 +4,13 @@ from PySide6.QtWidgets import QApplication, QPushButton, QTabWidget
 from PySide6.QtCore import Qt
 
 from gestion_centro.app import MainWindow, CredentialsDialog
-from gestion_centro.expedientes_ui import MinorWorkspaceDialog
+from gestion_centro.expedientes_ui import MinorWorkspaceDialog, NewMinorDialog
 from gestion_centro.diary_ui import DiaryDialog
 from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from PySide6.QtWidgets import QFrame, QLabel
+from PySide6.QtTest import QTest
 from gestion_centro.persistence.base import Base
 from gestion_centro.auth.models import Professional, UserAccount
 from gestion_centro.domain.models import Minor, Stay
@@ -360,6 +361,51 @@ def test_incident_report_builder_uses_selected_diary_entries(monkeypatch):
         dialog.new_report()
         assert dialog.current_report_id is None
         assert dialog.table.item(0, 0).checkState() == Qt.CheckState.Unchecked
+    finally:
+        dialog.close()
+        engine.dispose()
+
+
+def test_nif_nie_and_cip_are_converted_to_uppercase_while_typing():
+    _application()
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(engine, expire_on_commit=False)
+    dialog = NewMinorDialog(factory=factory)
+    try:
+        dialog.nif_nie.setFocus()
+        QTest.keyClicks(dialog.nif_nie, "x123abc")
+        dialog.cip.setFocus()
+        QTest.keyClicks(dialog.cip, "ab12cd")
+        assert dialog.nif_nie.text() == "X123ABC"
+        assert dialog.cip.text() == "AB12CD"
+        assert dialog.values()["nif_nie"] == "X123ABC"
+        assert dialog.values()["cip"] == "AB12CD"
+    finally:
+        dialog.close()
+        engine.dispose()
+
+
+def test_diary_content_editor_is_expanding_and_has_writing_space():
+    _application()
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(engine, expire_on_commit=False)
+    with factory() as session:
+        actor = create_professional_account(
+            session, display_name="Educador ficticio", username="diary-expand-test",
+            password="contraseña de prueba segura", role=Role.EDUCATOR,
+        )
+        actor_id = actor.id
+        session.commit()
+    dialog = DiaryDialog(factory, actor_id)
+    try:
+        assert dialog.content.minimumHeight() >= 220
+        assert dialog.content.sizePolicy().verticalPolicy().name == "Expanding"
+        dialog.resize(1200, 900)
+        dialog.show()
+        _application().processEvents()
+        assert dialog.content.height() > 200
     finally:
         dialog.close()
         engine.dispose()
