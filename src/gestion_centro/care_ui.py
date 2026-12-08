@@ -1216,6 +1216,12 @@ class HealthDialog(StaySelectorDialog):
                 plan.id: [(item.time_of_day, item.shift) for item in plan.schedules]
                 for plan in plans
             }
+            plan_versions = {
+                plan.id: list_medication_plan_versions(
+                    session, actor_account_id=self.actor_id, plan_id=plan.id
+                )
+                for plan in plans
+            }
         esc = lambda value: escape(str(value if value not in (None, "") else "No consta"))
         birth = minor.birth_date.strftime("%d/%m/%Y") if minor.birth_date else "No consta"
         age = f"{minor.age} años" if minor.age is not None else "No consta"
@@ -1262,6 +1268,19 @@ class HealthDialog(StaySelectorDialog):
                 f"<b>Prescripción:</b> {esc(plan.prescriber_reference)}<br>"
                 f"<b>Instrucciones:</b> {esc(plan.instructions)}</p>"
             )
+            versions = plan_versions.get(plan.id, [])
+            if versions:
+                treatment_sections.append(
+                    "<p><b>Historial de cambios de la pauta:</b></p><ul>"
+                    + "".join(
+                        f"<li>{version.changed_at.strftime('%d/%m/%Y %H:%M')} · "
+                        f"{esc(version.changed_by_name_snapshot)} · "
+                        f"{esc(version.old_values.get('prescribed_dose', 'Alta inicial'))} → "
+                        f"{esc(version.new_values.get('prescribed_dose', '—'))} · "
+                        f"{esc(version.new_values.get('schedule_text', '—'))}</li>"
+                        for version in versions
+                    ) + "</ul>"
+                )
             events = administrations.get(plan.id, [])
             if events:
                 treatment_sections.append(
