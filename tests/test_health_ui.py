@@ -1,4 +1,6 @@
-from datetime import date\n\nfrom PySide6.QtWidgets import QApplication
+from datetime import date
+
+from PySide6.QtWidgets import QApplication
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
