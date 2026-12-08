@@ -840,8 +840,8 @@ class DocumentsDialog(ResizableDialog):
                 if QPdfDocument is None or QPdfView is None:
                     raise RuntimeError("La vista previa PDF no está disponible en esta instalación de Qt.")
                 pdf = QPdfDocument(dialog)
-                status = pdf.load(str(target))
-                if status != QPdfDocument.Status.Ready:
+                pdf.load(str(target))
+                if pdf.status() != QPdfDocument.Status.Ready:
                     raise ValueError("No se ha podido cargar el documento PDF.")
                 viewer = QPdfView(dialog)
                 viewer.setDocument(pdf)
