@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtCore import QEvent, QObject, QTimer, Qt, QLockFile, QDateTime, QDate, QUrl
-from PySide6.QtGui import QDesktopServices, QFont
+from PySide6.QtGui import QDesktopServices, QFont, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit,
     QMainWindow, QMessageBox, QVBoxLayout, QWidget, QHBoxLayout, QPushButton,
@@ -21,6 +21,12 @@ from PySide6.QtWidgets import (
 )
 from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import func, select
+
+try:
+    from PySide6.QtPdf import QPdfDocument
+    from PySide6.QtPdfWidgets import QPdfView
+except ImportError:  # Algunas distribuciones de Qt pueden no incluir el módulo PDF.
+    QPdfDocument = QPdfView = None
 
 from gestion_centro.auth.models import UserAccount, AccessAudit
 from gestion_centro.auth.service import (
@@ -731,10 +737,13 @@ class DocumentsDialog(ResizableDialog):
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         layout.addWidget(self.table)
         actions = QHBoxLayout()
+        preview_button = QPushButton("Vista previa")
+        preview_button.clicked.connect(self.preview_selected)
         open_button = QPushButton("Abrir documento seleccionado")
         open_button.clicked.connect(self.open_selected)
         edit_button = QPushButton("Editar datos del documento")
         edit_button.clicked.connect(self.edit_metadata)
+        actions.addWidget(preview_button)
         actions.addWidget(open_button)
         actions.addWidget(edit_button)
         layout.addLayout(actions)
@@ -789,6 +798,74 @@ class DocumentsDialog(ResizableDialog):
                 if col == 0:
                     cell.setData(Qt.ItemDataRole.UserRole, doc_id)
                 self.table.setItem(row, col, cell)
+
+    def preview_selected(self):
+        row = self.table.currentRow()
+        cell = self.table.item(row, 0) if row >= 0 else None
+        if cell is None:
+            QMessageBox.information(self, "Selecciona", "Selecciona un documento.")
+            return
+        try:
+            with session_scope(self.factory) as session:
+                doc = session.get(PersonalDocument, cell.data(Qt.ItemDataRole.UserRole))
+                if doc is None:
+                    raise ValueError("El documento ya no existe.")
+                visible_documents = list_documents(
+                    session, actor_account_id=self.actor_id, stay_id=doc.stay_id)
+                if doc.id not in {item.id for item in visible_documents}:
+                    raise PermissionError("No tienes autorización para consultar este documento.")
+                relative = Path(doc.relative_path)
+                if relative.is_absolute() or ".." in relative.parts:
+                    raise ValueError("La ruta del documento no es segura.")
+                target = (self.paths.root / relative).resolve()
+                if self.paths.root.resolve() not in target.parents or not target.is_file():
+                    raise ValueError("No se encuentra el archivo dentro de la carpeta portable.")
+                with target.open("rb") as stream:
+                    actual = hashlib.file_digest(stream, "sha256").hexdigest()
+                if actual != doc.sha256:
+                    raise ValueError("El hash no coincide. El archivo puede haber sido alterado.")
+                actor = session.get(UserAccount, self.actor_id)
+                if actor is None or not actor.active or not actor.professional.active:
+                    raise PermissionError("La cuenta o el profesional ya no están activos.")
+                session.add(AccessAudit(account_id=actor.id,
+                    username_snapshot=actor.username, event="personal_document_previewed",
+                    details=f"{doc.id}; estancia:{doc.stay_id}"))
+                title = doc.title
+            dialog = QDialog(self)
+            dialog.setWindowTitle("Vista previa · " + title)
+            dialog.resize(1000, 760)
+            layout = QVBoxLayout(dialog)
+            suffix = target.suffix.lower()
+            if suffix == ".pdf":
+                if QPdfDocument is None or QPdfView is None:
+                    raise RuntimeError("La vista previa PDF no está disponible en esta instalación de Qt.")
+                pdf = QPdfDocument(dialog)
+                status = pdf.load(str(target))
+                if status != QPdfDocument.Status.Ready:
+                    raise ValueError("No se ha podido cargar el documento PDF.")
+                viewer = QPdfView(dialog)
+                viewer.setDocument(pdf)
+                viewer.setZoomMode(QPdfView.ZoomMode.FitInView)
+                layout.addWidget(viewer)
+            elif suffix in {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".webp"}:
+                pixmap = QPixmap(str(target))
+                if pixmap.isNull():
+                    raise ValueError("No se ha podido interpretar la imagen escaneada.")
+                scroll = QScrollArea(dialog)
+                scroll.setWidgetResizable(True)
+                image = QLabel()
+                image.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                image.setPixmap(pixmap)
+                scroll.setWidget(image)
+                layout.addWidget(scroll)
+            else:
+                raise ValueError("Este formato no admite vista previa. Utiliza «Abrir documento seleccionado».")
+            close_button = QPushButton("Cerrar")
+            close_button.clicked.connect(dialog.accept)
+            layout.addWidget(close_button)
+            dialog.exec()
+        except Exception as exc:
+            QMessageBox.warning(self, "No se pudo mostrar la vista previa", str(exc))
 
     def open_selected(self):
         row = self.table.currentRow()
