@@ -739,6 +739,7 @@ class DocumentsDialog(ResizableDialog):
         actions.addWidget(edit_button)
         layout.addLayout(actions)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.cellDoubleClicked.connect(lambda *_: self.open_selected())
         self.stay.currentIndexChanged.connect(self.refresh)
         self.category.currentIndexChanged.connect(self.refresh_supersedes)
         self.refresh()
