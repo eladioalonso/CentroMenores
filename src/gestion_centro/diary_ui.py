@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QFormLayout, QHBoxLayout, QDateEdit, QDateTimeEdit,
     QComboBox, QLineEdit, QTextEdit, QPushButton, QTableWidget, QTableWidgetItem,
     QHeaderView, QMessageBox, QListWidget, QListWidgetItem,
-    QDialogButtonBox, QLabel, QInputDialog,
+    QDialogButtonBox, QLabel, QInputDialog, QSizePolicy,
 )
 from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import select
@@ -55,18 +55,22 @@ class DiaryDialog(ResizableDialog):
         for label, key in self.CATEGORIES.items():
             self.category.addItem(label, key)
         self.content = QTextEdit()
-        self.content.setMinimumHeight(130)
+        self.content.setMinimumHeight(220)
+        self.content.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.content.setPlaceholderText("Describe los hechos con claridad. El texto se ajustará automáticamente al ancho del cuadro.")
         self.participant_hint = QLineEdit("Sin menores vinculados")
         self.participant_hint.setReadOnly(True)
         self.selected_stay_ids = []
         form.addRow("Apartado", self.category)
-        form.addRow("Contenido", self.content)
         select_stays = QPushButton("Vincular menores / estancias…")
         select_stays.clicked.connect(self.choose_stays)
         form.addRow("Personas vinculadas", self.participant_hint)
         form.addRow("", select_stays)
         layout.addLayout(form)
+        layout.addWidget(QLabel("Contenido"))
+        # El editor ocupa el espacio vertical disponible para poder redactar
+        # textos extensos sin trabajar en una ventana pequeña.
+        layout.addWidget(self.content, 3)
         actions = QHBoxLayout()
         self.add_button = QPushButton("Guardar apartado")
         self.add_button.clicked.connect(self.add_entry)
@@ -88,7 +92,7 @@ class DiaryDialog(ResizableDialog):
         self.table.setWordWrap(True)
         self.table.setTextElideMode(Qt.TextElideMode.ElideNone)
         self.table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        layout.addWidget(self.table)
+        layout.addWidget(self.table, 2)
         self.table.itemSelectionChanged.connect(self._update_selection_actions)
         self.day.dateChanged.connect(self.refresh)
         self.refresh()
