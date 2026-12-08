@@ -1212,6 +1212,10 @@ class HealthDialog(StaySelectorDialog):
                 plan.id: sorted(plan.administrations, key=lambda item: item.scheduled_at, reverse=True)
                 for plan in plans
             }
+            plan_schedules = {
+                plan.id: [(item.time_of_day, item.shift) for item in plan.schedules]
+                for plan in plans
+            }
         esc = lambda value: escape(str(value if value not in (None, "") else "No consta"))
         birth = minor.birth_date.strftime("%d/%m/%Y") if minor.birth_date else "No consta"
         age = f"{minor.age} años" if minor.age is not None else "No consta"
@@ -1248,8 +1252,8 @@ class HealthDialog(StaySelectorDialog):
             state = "Activa" if plan.active else "Inactiva / finalizada"
             end = plan.ends_on.strftime("%d/%m/%Y") if plan.ends_on else "Sin fecha final"
             schedule = ", ".join(
-                f"{item.time_of_day} ({ {'morning':'mañana','afternoon':'tarde','night':'noche'}.get(item.shift,item.shift) })"
-                for item in plan.schedules
+                f"{time_text} ({ {'morning':'mañana','afternoon':'tarde','night':'noche'}.get(shift,shift) })"
+                for time_text, shift in plan_schedules.get(plan.id, [])
             ) or plan.schedule_text
             treatment_sections.append(
                 f"<h3>{esc(plan.medication_name)} · {esc(state)}</h3>"
