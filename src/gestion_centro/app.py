@@ -44,7 +44,7 @@ from gestion_centro.domain.documents_service import register_document, list_docu
 from gestion_centro.operations_ui import AuthorizationsDialog, OutingsDialog
 from gestion_centro.backups_ui import BackupDialog
 from gestion_centro.persistence.backups import create_backup
-from gestion_centro.care_ui import EducationDialog, HealthDialog
+from gestion_centro.care_ui import EducationDialog, HealthDialog, TreatmentsDialog
 from gestion_centro.expedientes_ui import ExpedientesDialog
 from gestion_centro.maintenance_ui import MaintenanceDialog
 from gestion_centro.reports_ui import ReportsDialog
@@ -1290,6 +1290,7 @@ class MainWindow(QMainWindow):
             tabs.addTab(minor_info_page, "Información del menor")
             add_actions(minor_info_page, [
                 ("Abrir ficha de un menor", "Consulta y actualiza los datos generales, sanitarios y documentos escaneados desde una única ficha.", lambda: open_workspace_tab("Expedientes", lambda: ExpedientesDialog(factory, account_id, documents_opener=lambda minor_id: open_workspace_tab(f"Documentos · {minor_id[:8]}", lambda: DocumentsDialog(factory, account_id, paths, minor_id=minor_id), f"documentos:{minor_id}")), "expedientes")),
+                ("Tratamientos médicos", "Gestiona tratamientos comunes, vincúlalos a varios menores y conserva una pauta y un historial independiente para cada uno.", lambda: open_workspace_tab("Tratamientos médicos", lambda: TreatmentsDialog(factory, account_id), "tratamientos-medicos")),
             ])
         else:
             for label in ("Parte diario", "Calendario", "Información del menor"):
