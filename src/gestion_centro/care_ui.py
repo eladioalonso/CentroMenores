@@ -5,7 +5,8 @@ from html import escape
 
 from gestion_centro.ui_helpers import ResizableDialog
 from PySide6.QtCore import Qt, QDate, QDateTime, QTime
-from PySide6.QtGui import QTextDocument\nfrom PySide6.QtPrintSupport import QPrinter
+from PySide6.QtGui import QTextDocument
+from PySide6.QtPrintSupport import QPrinter
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QFormLayout, QComboBox, QLineEdit, QTextEdit,
     QPushButton, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox,
