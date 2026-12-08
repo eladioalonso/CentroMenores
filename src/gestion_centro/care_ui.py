@@ -1,13 +1,13 @@
 """Interfaces de seguimiento educativo y sanitario."""
 from datetime import date, datetime, timezone
-import json
+import json\nfrom html import escape
 
 from gestion_centro.ui_helpers import ResizableDialog
-from PySide6.QtCore import Qt, QDate, QDateTime, QTime
+from PySide6.QtCore import Qt, QDate, QDateTime, QTime\nfrom PySide6.QtGui import QTextDocument\nfrom PySide6.QtPrintSupport import QPrinter
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QFormLayout, QComboBox, QLineEdit, QTextEdit,
     QPushButton, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox,
-    QDateEdit, QTimeEdit, QHBoxLayout, QInputDialog, QTabWidget, QWidget, QLabel, QDialogButtonBox, QCheckBox,
+    QDateEdit, QTimeEdit, QHBoxLayout, QInputDialog, QTabWidget, QWidget, QLabel, QDialogButtonBox, QCheckBox, QFileDialog,
 )
 from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import select
@@ -874,8 +874,11 @@ class HealthDialog(StaySelectorDialog):
         save.clicked.connect(self.save_profile)
         history = QPushButton("Ver historial de cambios")
         history.clicked.connect(self.show_profile_history)
+        report = QPushButton("Informe sanitario completo")
+        report.clicked.connect(self.show_full_health_report)
         profile_actions.addWidget(save)
         profile_actions.addWidget(history)
+        profile_actions.addWidget(report)
         profile_layout.addLayout(profile_actions)
         profile_layout.addStretch(1)
         self.tabs.addTab(profile_tab, "Ficha sanitaria")
@@ -1187,6 +1190,146 @@ class HealthDialog(StaySelectorDialog):
         close.clicked.connect(dialog.accept)
         layout.addWidget(close)
         dialog.exec()
+
+
+    def show_full_health_report(self):
+        minor_id = self.stay.currentData()
+        if not minor_id:
+            QMessageBox.information(self, "Selecciona un menor", "Selecciona un menor para generar su informe.")
+            return
+        with session_scope(self.factory) as session:
+            minor = session.get(Minor, minor_id)
+            profile = read_health_profile(session, actor_account_id=self.actor_id, minor_id=minor_id)
+            plans = list_medication_plans(session, actor_account_id=self.actor_id, minor_id=minor_id)
+            vaccines = session.scalars(
+                select(VaccineRecord).where(VaccineRecord.minor_id == minor_id)
+                .order_by(VaccineRecord.administered_on.desc())
+            ).all()
+            administrations = {
+                plan.id: sorted(plan.administrations, key=lambda item: item.scheduled_at, reverse=True)
+                for plan in plans
+            }
+        esc = lambda value: escape(str(value if value not in (None, "") else "No consta"))
+        birth = minor.birth_date.strftime("%d/%m/%Y") if minor.birth_date else "No consta"
+        age = f"{minor.age} años" if minor.age is not None else "No consta"
+        identity_rows = [
+            ("Nombre y apellidos", f"{minor.given_names} {minor.family_names}"),
+            ("Fecha de nacimiento / edad", f"{birth} / {age}"),
+            ("País y localidad de nacimiento", f"{minor.birth_country or 'No consta'} · {minor.locality or 'No consta'}"),
+            ("Nacionalidad", minor.nationality), ("NIF/NIE", minor.nif_nie),
+            ("Pasaporte", minor.passport_number), ("CIP", (profile.cip if profile else None) or minor.cip),
+            ("Dirección", minor.address), ("Código postal", minor.postal_code),
+            ("Teléfono", minor.mobile_phone), ("Correo electrónico", minor.email),
+            ("Centro de salud", (profile.health_center if profile else None) or minor.health_center),
+            ("Facultativo", (profile.physician if profile else None) or minor.physician),
+            ("Enfermería", (profile.nurse if profile else None) or minor.nurse),
+            ("Caducidad tarjeta sanitaria", (
+                (profile.health_card_expires_on if profile else None) or minor.health_card_expires_on
+            ).strftime("%d/%m/%Y") if ((profile and profile.health_card_expires_on) or minor.health_card_expires_on) else None),
+        ]
+        rows_html = "".join(
+            f"<tr><th>{esc(label)}</th><td>{esc(value)}</td></tr>" for label, value in identity_rows
+        )
+        clinical = [
+            ("Historial clínico", (profile.clinical_history if profile else None) or minor.clinical_history),
+            ("Alergias", profile.allergies if profile else None),
+            ("Condiciones relevantes", profile.relevant_conditions if profile else None),
+            ("Instrucciones de emergencia", profile.emergency_instructions if profile else None),
+        ]
+        clinical_html = "".join(
+            f"<h3>{esc(label)}</h3><p>{esc(value).replace(chr(10), '<br>')}</p>"
+            for label, value in clinical
+        )
+        treatment_sections = []
+        for plan in sorted(plans, key=lambda item: (item.starts_on, item.medication_name.casefold()), reverse=True):
+            state = "Activa" if plan.active else "Inactiva / finalizada"
+            end = plan.ends_on.strftime("%d/%m/%Y") if plan.ends_on else "Sin fecha final"
+            schedule = ", ".join(
+                f"{item.time_of_day} ({ {'morning':'mañana','afternoon':'tarde','night':'noche'}.get(item.shift,item.shift) })"
+                for item in plan.schedules
+            ) or plan.schedule_text
+            treatment_sections.append(
+                f"<h3>{esc(plan.medication_name)} · {esc(state)}</h3>"
+                f"<p><b>Dosis:</b> {esc(plan.prescribed_dose)} · <b>Pauta:</b> {esc(plan.schedule_text)}<br>"
+                f"<b>Horarios:</b> {esc(schedule)}<br><b>Vigencia:</b> {plan.starts_on:%d/%m/%Y} – {esc(end)}<br>"
+                f"<b>Prescripción:</b> {esc(plan.prescriber_reference)}<br>"
+                f"<b>Instrucciones:</b> {esc(plan.instructions)}</p>"
+            )
+            events = administrations.get(plan.id, [])
+            if events:
+                treatment_sections.append(
+                    "<table><tr><th>Fecha/hora prevista</th><th>Resultado</th><th>Nota</th><th>Registrado por</th></tr>"
+                    + "".join(
+                        "<tr>"
+                        f"<td>{event.scheduled_at.strftime('%d/%m/%Y %H:%M')}</td>"
+                        f"<td>{esc({'administered':'Administrada','refused':'Rechazada','not_available':'No disponible'}.get(event.status,event.status))}</td>"
+                        f"<td>{esc(event.note)}</td><td>{esc(event.recorded_by_name_snapshot)}</td></tr>"
+                        for event in events
+                    ) + "</table>"
+                )
+        vaccine_html = (
+            "<table><tr><th>Vacuna</th><th>Fecha</th><th>Dosis</th><th>Fabricante / lote</th><th>Centro / profesional</th></tr>"
+            + "".join(
+                f"<tr><td>{esc(item.vaccine_name)}</td><td>{item.administered_on:%d/%m/%Y}</td>"
+                f"<td>{esc(item.dose_reference)}</td><td>{esc(item.manufacturer)} / {esc(item.batch_number)}</td>"
+                f"<td>{esc(item.administration_center)} / {esc(item.administering_professional)}</td></tr>"
+                for item in vaccines
+            ) + "</table>" if vaccines else "<p>No constan vacunas registradas.</p>"
+        )
+        html = f"""
+        <html><head><meta charset="utf-8"><style>
+        body {{ font-family: Arial; color: #243247; font-size: 10pt; }}
+        h1 {{ color: #175c8e; }} h2 {{ color: #31536f; border-bottom: 1px solid #ccd7e2; }}
+        h3 {{ color: #31536f; margin-bottom: 4px; }}
+        table {{ border-collapse: collapse; width: 100%; margin: 8px 0 14px; }}
+        th, td {{ border: 1px solid #d5dee8; padding: 6px; text-align: left; vertical-align: top; }}
+        th {{ background: #edf2f7; }} p {{ margin-top: 3px; }}
+        </style></head><body>
+        <h1>Informe sanitario completo</h1>
+        <p><b>Menor:</b> {esc(minor.given_names)} {esc(minor.family_names)} ·
+        <b>Fecha de emisión:</b> {date.today():%d/%m/%Y}</p>
+        <h2>Datos personales y sanitarios</h2><table>{rows_html}</table>
+        <h2>Información clínica</h2>{clinical_html}
+        <h2>Tratamientos actuales e históricos y administraciones</h2>
+        {''.join(treatment_sections) if treatment_sections else '<p>No constan tratamientos registrados.</p>'}
+        <h2>Historial de vacunación</h2>{vaccine_html}
+        <p><i>Documento de consulta generado a partir de los registros de la aplicación. No sustituye una prescripción ni un informe emitido por un profesional sanitario.</i></p>
+        </body></html>
+        """
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"Informe sanitario · {minor.given_names} {minor.family_names}")
+        dialog.resize(980, 760)
+        layout = QVBoxLayout(dialog)
+        preview = QTextEdit()
+        preview.setReadOnly(True)
+        preview.setHtml(html)
+        layout.addWidget(preview, 1)
+        actions = QHBoxLayout()
+        export = QPushButton("Guardar informe en PDF")
+        close = QPushButton("Cerrar")
+        export.clicked.connect(lambda: self._export_health_report_pdf(html))
+        close.clicked.connect(dialog.accept)
+        actions.addWidget(export)
+        actions.addStretch(1)
+        actions.addWidget(close)
+        layout.addLayout(actions)
+        dialog.exec()
+
+    def _export_health_report_pdf(self, html):
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Guardar informe sanitario", "Informe_sanitario.pdf", "Documento PDF (*.pdf)"
+        )
+        if not path:
+            return
+        if not path.lower().endswith(".pdf"):
+            path += ".pdf"
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+        printer.setOutputFileName(path)
+        document = QTextDocument()
+        document.setHtml(html)
+        document.print_(printer)
+        QMessageBox.information(self, "Informe guardado", f"El informe se ha guardado en:\\n{path}")
 
     def save_profile(self):
         if not self.stay.currentData():
