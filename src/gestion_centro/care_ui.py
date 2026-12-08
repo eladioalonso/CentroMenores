@@ -97,8 +97,8 @@ class TreatmentsDialog(ResizableDialog):
         self.table.setRowCount(len(ordered))
         for index, records in enumerate(ordered):
             records.sort(key=lambda item: (item[2].casefold(), item[0]))
-            names = "\\n".join(record[2] for record in records)
-            doses = "\\n".join(
+            names = "\n".join(record[2] for record in records)
+            doses = "\n".join(
                 f"{record[2]}: {record[3]} · {record[4]}" for record in records
             )
             starts = min(record[5] for record in records)
@@ -1332,7 +1332,7 @@ class HealthDialog(StaySelectorDialog):
         document = QTextDocument()
         document.setHtml(html)
         document.print_(printer)
-        QMessageBox.information(self, "Informe guardado", f"El informe se ha guardado en:\\n{path}")
+        QMessageBox.information(self, "Informe guardado", f"El informe se ha guardado en:\n{path}")
 
     def save_profile(self):
         if not self.stay.currentData():
