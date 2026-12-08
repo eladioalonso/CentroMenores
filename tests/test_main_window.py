@@ -54,7 +54,7 @@ def test_educator_sees_all_ordinary_modules():
         labels = _button_labels(window)
         expected = {
             "Inicio", "Parte diario", "Calendario", "Información del menor",
-            "Abrir ficha de un menor",
+            "Abrir ficha de un menor", "Tratamientos médicos",
         }
         assert expected <= labels
         assert "Administración" not in labels
