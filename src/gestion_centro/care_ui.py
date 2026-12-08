@@ -3,11 +3,11 @@ from datetime import date, datetime, timezone
 import json
 
 from gestion_centro.ui_helpers import ResizableDialog
-from PySide6.QtCore import Qt, QDate, QDateTime
+from PySide6.QtCore import Qt, QDate, QDateTime, QTime
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QFormLayout, QComboBox, QLineEdit, QTextEdit,
     QPushButton, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox,
-    QDateEdit, QHBoxLayout, QInputDialog, QTabWidget, QWidget, QLabel, QDialogButtonBox, QCheckBox,
+    QDateEdit, QTimeEdit, QHBoxLayout, QInputDialog, QTabWidget, QWidget, QLabel, QDialogButtonBox, QCheckBox,
 )
 from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import select
@@ -30,6 +30,260 @@ from gestion_centro.domain.health_service import (
     update_vaccine_record, list_vaccine_record_versions,
     update_medication_administration, list_medication_administration_versions,
 )
+
+
+class TreatmentsDialog(ResizableDialog):
+    """Gestión general de tratamientos con prescripciones independientes por menor."""
+
+    def __init__(self, factory, actor_id):
+        super().__init__()
+        self.factory, self.actor_id = factory, actor_id
+        self.setWindowTitle("Tratamientos médicos")
+        self.resize(1120, 700)
+        layout = QVBoxLayout(self)
+        intro = QLabel(
+            "Cada menor conserva su propia dosis, horarios, vigencia e historial. "
+            "Al asignar un tratamiento a varios menores se crea una pauta individual para cada uno."
+        )
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+        self.table = QTableWidget(0, 4)
+        configure_table_auto_resize(self.table)
+        self.table.setHorizontalHeaderLabels(
+            ["Tratamiento", "Menores vinculados", "Dosis y horarios individuales", "Vigencia"]
+        )
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
+        layout.addWidget(self.table, 1)
+        actions = QHBoxLayout()
+        add = QPushButton("Añadir tratamiento y vincular menores")
+        add.clicked.connect(self.add_treatment)
+        open_minor = QPushButton("Abrir ficha del menor seleccionado")
+        open_minor.clicked.connect(self.open_selected_minor)
+        refresh = QPushButton("Actualizar")
+        refresh.clicked.connect(self.refresh)
+        actions.addWidget(add)
+        actions.addWidget(open_minor)
+        actions.addStretch(1)
+        actions.addWidget(refresh)
+        layout.addLayout(actions)
+        self.refresh()
+
+    def refresh(self):
+        from collections import defaultdict
+        grouped = defaultdict(list)
+        with session_scope(self.factory) as session:
+            plans = session.scalars(
+                select(MedicationPlan).order_by(MedicationPlan.medication_name, MedicationPlan.starts_on.desc())
+            ).all()
+            for plan in plans:
+                minor = session.get(Minor, plan.minor_id)
+                if minor is None:
+                    continue
+                grouped[plan.medication_name.casefold()].append((
+                    plan.id, plan.medication_name,
+                    f"{minor.given_names} {minor.family_names}".strip(),
+                    plan.prescribed_dose,
+                    ", ".join(item.time_of_day for item in plan.schedules) or plan.schedule_text,
+                    plan.starts_on, plan.ends_on, plan.active, minor.id,
+                ))
+        self._rows = []
+        ordered = sorted(grouped.values(), key=lambda rows: rows[0][1].casefold())
+        self.table.setRowCount(len(ordered))
+        for index, records in enumerate(ordered):
+            records.sort(key=lambda item: (item[2].casefold(), item[0]))
+            names = "\\n".join(record[2] for record in records)
+            doses = "\\n".join(
+                f"{record[2]}: {record[3]} · {record[4]}" for record in records
+            )
+            starts = min(record[5] for record in records)
+            ends = [record[6] for record in records if record[6] is not None]
+            active_count = sum(1 for record in records if record[7])
+            vigencia = f"{len(records)} pauta(s) · {active_count} activa(s) · desde {starts:%d/%m/%Y}"
+            if ends:
+                vigencia += f" · hasta {max(ends):%d/%m/%Y}"
+            values = [records[0][1], names, doses, vigencia]
+            for column, value in enumerate(values):
+                cell = QTableWidgetItem(value)
+                if column == 0:
+                    cell.setData(Qt.ItemDataRole.UserRole, records)
+                self.table.setItem(index, column, cell)
+            self.table.setRowHeight(index, max(48, 24 * len(records)))
+            self._rows.append(records)
+
+    def add_treatment(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Añadir tratamiento y vincular menores")
+        dialog.resize(760, 700)
+        layout = QVBoxLayout(dialog)
+        form = QFormLayout()
+        medication = QLineEdit()
+        dose = QLineEdit()
+        pauta = QLineEdit()
+        pauta.setPlaceholderText("Ej.: cada 8 horas, según prescripción")
+        reference = QLineEdit()
+        instructions = QTextEdit()
+        instructions.setMaximumHeight(65)
+        starts = QDateEdit(QDate.currentDate())
+        starts.setCalendarPopup(True)
+        ends = QDateEdit(QDate.currentDate())
+        ends.setCalendarPopup(True)
+        no_end = QCheckBox("Sin fecha final")
+        no_end.setChecked(True)
+        ends.setEnabled(False)
+        no_end.toggled.connect(lambda checked: ends.setEnabled(not checked))
+        form.addRow("Tratamiento / medicamento", medication)
+        form.addRow("Dosis inicial (editable por menor)", dose)
+        form.addRow("Pauta prescrita", pauta)
+        form.addRow("Referencia de prescripción", reference)
+        form.addRow("Instrucciones", instructions)
+        form.addRow("Fecha de inicio", starts)
+        form.addRow("Fecha de finalización", ends)
+        form.addRow("", no_end)
+        layout.addLayout(form)
+
+        layout.addWidget(QLabel("Horarios: añade tantos como indique la prescripción"))
+        schedule_table = QTableWidget(0, 2)
+        schedule_table.setHorizontalHeaderLabels(["Hora", "Turno"])
+        schedule_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        schedule_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        layout.addWidget(schedule_table)
+        schedule_actions = QHBoxLayout()
+        add_time = QPushButton("Añadir horario")
+        remove_time = QPushButton("Eliminar horario seleccionado")
+        schedule_actions.addWidget(add_time)
+        schedule_actions.addWidget(remove_time)
+        schedule_actions.addStretch(1)
+        layout.addLayout(schedule_actions)
+
+        def append_schedule():
+            row = schedule_table.rowCount()
+            schedule_table.insertRow(row)
+            time_widget = QTimeEdit(QTime(8, 0))
+            time_widget.setDisplayFormat("HH:mm")
+            shift_widget = QComboBox()
+            shift_widget.addItem("Mañana", "morning")
+            shift_widget.addItem("Tarde", "afternoon")
+            shift_widget.addItem("Noche", "night")
+            schedule_table.setCellWidget(row, 0, time_widget)
+            schedule_table.setCellWidget(row, 1, shift_widget)
+
+        add_time.clicked.connect(append_schedule)
+        remove_time.clicked.connect(
+            lambda: schedule_table.removeRow(schedule_table.currentRow())
+            if schedule_table.currentRow() >= 0 else None
+        )
+        append_schedule()
+
+        layout.addWidget(QLabel("Selecciona uno o varios menores"))
+        minors_table = QTableWidget(0, 3)
+        minors_table.setHorizontalHeaderLabels(["Seleccionar", "Nombre y apellidos", "NIF/NIE"])
+        minors_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        minors_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        minors_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        with session_scope(self.factory) as session:
+            minors = session.scalars(
+                select(Minor).where(Minor.active.is_(True))
+                .order_by(Minor.family_names, Minor.given_names)
+            ).all()
+            minor_rows = [
+                (minor.id, f"{minor.given_names} {minor.family_names}".strip(), minor.nif_nie or "—")
+                for minor in minors
+            ]
+        minors_table.setRowCount(len(minor_rows))
+        for row, (minor_id, full_name, identity) in enumerate(minor_rows):
+            check = QCheckBox()
+            minors_table.setCellWidget(row, 0, check)
+            minors_table.setItem(row, 1, QTableWidgetItem(full_name))
+            minors_table.setItem(row, 2, QTableWidgetItem(identity))
+            minors_table.item(row, 1).setData(Qt.ItemDataRole.UserRole, minor_id)
+        layout.addWidget(minors_table, 1)
+        hint = QLabel(
+            "Se crearán pautas independientes con estos datos iniciales. Después podrás cambiar "
+            "dosis y horarios de cada menor desde su ficha sanitaria, sin modificar las demás."
+        )
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+
+        selected = [
+            minors_table.item(row, 1).data(Qt.ItemDataRole.UserRole)
+            for row in range(minors_table.rowCount())
+            if minors_table.cellWidget(row, 0).isChecked()
+        ]
+        if not selected:
+            QMessageBox.information(self, "Falta seleccionar menores", "Selecciona al menos un menor.")
+            return
+        schedules = []
+        for row in range(schedule_table.rowCount()):
+            time_value = schedule_table.cellWidget(row, 0).time().toString("HH:mm")
+            shift_value = schedule_table.cellWidget(row, 1).currentData()
+            schedules.append((time_value, shift_value))
+        if not all(value.strip() for value in (medication.text(), dose.text(), pauta.text(), reference.text())):
+            QMessageBox.warning(
+                self, "Datos incompletos",
+                "Tratamiento, dosis, pauta y referencia de prescripción son obligatorios."
+            )
+            return
+        try:
+            with session_scope(self.factory) as session:
+                for minor_id in selected:
+                    add_medication_plan(
+                        session, actor_account_id=self.actor_id, minor_id=minor_id,
+                        medication_name=medication.text().strip(),
+                        prescribed_dose=dose.text().strip(),
+                        schedule_text=pauta.text().strip(),
+                        prescriber_reference=reference.text().strip(),
+                        starts_on=starts.date().toPython(),
+                        ends_on=None if no_end.isChecked() else ends.date().toPython(),
+                        instructions=instructions.toPlainText(),
+                        schedules=schedules,
+                    )
+            self.refresh()
+            QMessageBox.information(
+                self, "Tratamientos registrados",
+                f"Se han creado {len(selected)} pautas individuales. Puedes personalizar dosis y horarios "
+                "de cada menor desde su ficha sanitaria."
+            )
+        except (ValueError, PermissionError) as exc:
+            QMessageBox.warning(self, "No se pudo registrar", str(exc))
+
+    def open_selected_minor(self):
+        row = self.table.currentRow()
+        cell = self.table.item(row, 0) if row >= 0 else None
+        if cell is None:
+            QMessageBox.information(self, "Selecciona un tratamiento", "Selecciona un tratamiento de la lista.")
+            return
+        records = cell.data(Qt.ItemDataRole.UserRole) or []
+        if not records:
+            return
+        picker = QDialog(self)
+        picker.setWindowTitle("Seleccionar menor")
+        picker_layout = QVBoxLayout(picker)
+        combo = QComboBox()
+        for record in records:
+            combo.addItem(f"{record[2]} · {record[3]}", record[8])
+        picker_layout.addWidget(QLabel("Abre la ficha sanitaria del menor que deseas revisar:"))
+        picker_layout.addWidget(combo)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Open | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(picker.accept)
+        buttons.rejected.connect(picker.reject)
+        picker_layout.addWidget(buttons)
+        if picker.exec() == QDialog.DialogCode.Accepted and combo.currentData():
+            health = HealthDialog(self.factory, self.actor_id, minor_id=combo.currentData())
+            health.exec()
+            self.refresh()
 
 
 class StaySelectorDialog(ResizableDialog):
