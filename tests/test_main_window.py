@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QApplication, QPushButton, QTabWidget
 from PySide6.QtCore import Qt
 
 from gestion_centro.app import MainWindow, CredentialsDialog
+from gestion_centro.operations_ui import OutingsDialog
 from gestion_centro.expedientes_ui import MinorWorkspaceDialog, NewMinorDialog
 from gestion_centro.diary_ui import DiaryDialog
 from datetime import date, datetime, timedelta, timezone
@@ -102,6 +103,38 @@ def test_administration_is_separate_tab_only_for_admin():
     finally:
         educator.close()
         admin.close()
+
+def test_dashboard_shortcuts_can_open_distinct_filtered_workspaces():
+    _application()
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(engine, expire_on_commit=False)
+    with factory() as session:
+        actor = create_professional_account(
+            session, display_name="Educador ficticio", username="dashboard-filter-test",
+            password="contraseña de prueba segura", role=Role.EDUCATOR,
+        )
+        actor_id = actor.id
+        session.commit()
+
+    from gestion_centro.app import AgendaDialog
+    dialogs = [
+        AgendaDialog(factory, actor_id, focus="overdue_tasks"),
+        AgendaDialog(factory, actor_id, focus="upcoming"),
+        OutingsDialog(factory, actor_id, focus="outside"),
+        OutingsDialog(factory, actor_id, focus="overdue_returns"),
+    ]
+    try:
+        assert [dialog.focus for dialog in dialogs] == [
+            "overdue_tasks", "upcoming", "outside", "overdue_returns"
+        ]
+        assert dialogs[2].windowTitle() == "Menores fuera del centro"
+        assert dialogs[3].windowTitle() == "Retornos atrasados"
+    finally:
+        for dialog in dialogs:
+            dialog.close()
+        engine.dispose()
+
 
 def test_first_admin_setup_ignores_preseeded_demo_accounts():
     _application()
