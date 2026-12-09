@@ -165,13 +165,17 @@ def list_valid_authorizations(session: Session, *, actor_account_id: str, stay_i
     return session.scalars(query.order_by(Authorization.valid_from.desc())).all()
 
 
-def list_outings(session: Session, *, actor_account_id: str, stay_id: str):
+def list_outings(session: Session, *, actor_account_id: str, stay_id: str | None = None):
     actor = _actor(session, actor_account_id)
-    if session.get(Stay, stay_id) is None:
-        raise ValueError("La estancia no existe")
-    query = (select(Outing).join(OutingStay, Outing.id == OutingStay.outing_id)
-             .where(OutingStay.stay_id == stay_id))
-    _audit(session, actor, "outings_accessed", f"Estancia: {stay_id}")
+    query = select(Outing).join(OutingStay, Outing.id == OutingStay.outing_id)
+    if stay_id is not None:
+        if session.get(Stay, stay_id) is None:
+            raise ValueError("La estancia no existe")
+        query = query.where(OutingStay.stay_id == stay_id)
+        audit_detail = f"Estancia: {stay_id}"
+    else:
+        audit_detail = "Todas las estancias"
+    _audit(session, actor, "outings_accessed", audit_detail)
     return session.scalars(query.order_by(Outing.planned_departure.desc())).all()
 
 def record_authorization(session: Session, *, actor_account_id: str, stay_id: str,
