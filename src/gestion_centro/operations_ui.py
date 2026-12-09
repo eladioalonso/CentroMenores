@@ -189,11 +189,13 @@ class OutingsDialog(ResizableDialog):
     KINDS = {"Familiar": "family", "Actividad": "activity", "Escolar": "school",
              "Sanitaria": "health", "Gestión": "administrative", "Otra": "other"}
 
-    def __init__(self, factory, actor_id):
+    def __init__(self, factory, actor_id, focus: str | None = None):
         super().__init__()
-        self.factory, self.actor_id = factory, actor_id
+        self.factory, self.actor_id, self.focus = factory, actor_id, focus
         self.editing_outing_id = None
-        self.setWindowTitle("Salidas")
+        title = {"outside": "Menores fuera del centro",
+                 "overdue_returns": "Retornos atrasados"}.get(focus, "Salidas")
+        self.setWindowTitle(title)
         self.resize(900, 560)
         layout = QVBoxLayout(self)
         form = QFormLayout()
@@ -265,6 +267,12 @@ class OutingsDialog(ResizableDialog):
         with session_scope(self.factory) as session:
             rows = list_outings(session, actor_account_id=self.actor_id,
                 stay_id=self.stay.currentData()) if self.stay.currentData() else []
+            if self.focus == "outside":
+                rows = [outing for outing in rows if outing.status == "in_progress"]
+            elif self.focus == "overdue_returns":
+                now = datetime.now(timezone.utc)
+                rows = [outing for outing in rows if outing.status == "in_progress"
+                        and outing.planned_return < now]
             data = [(o.id, o.destination, o.planned_departure.astimezone().strftime("%d/%m/%Y %H:%M"),
                      o.status, o.actual_return.astimezone().strftime("%d/%m/%Y %H:%M") if o.actual_return else "—")
                     for o in rows]
