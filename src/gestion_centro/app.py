@@ -55,7 +55,6 @@ from gestion_centro.expedientes_ui import ExpedientesDialog
 from gestion_centro.maintenance_ui import MaintenanceDialog
 from gestion_centro.reports_ui import ReportsDialog
 from gestion_centro.diary_ui import DiaryDialog
-from gestion_centro.incident_reports_ui import IncidentReportsDialog
 from gestion_centro.calendar_ui import CalendarDialog
 from gestion_centro.help_ui import HelpDialog
 from gestion_centro.domain.communications_service import (
@@ -190,9 +189,9 @@ class IdleMonitor(QObject):
 
 
 class AccountManagementDialog(ResizableDialog):
-    def __init__(self, factory, actor_id: str) -> None:
+    def __init__(self, factory, actor_id: str, focus: str | None = None) -> None:
         super().__init__()
-        self.factory, self.actor_id = factory, actor_id
+        self.factory, self.actor_id, self.focus = factory, actor_id, focus
         self.setWindowTitle("Administración de cuentas")
         self.resize(760, 420)
         layout = QVBoxLayout(self)
@@ -436,10 +435,18 @@ class AgendaDialog(ResizableDialog):
     def refresh(self) -> None:
         from datetime import datetime, timedelta, timezone
         now = datetime.now(timezone.utc)
+        range_start = (datetime(2000, 1, 1, tzinfo=timezone.utc)
+                       if self.focus == "overdue_tasks" else now - timedelta(days=365))
         with session_scope(self.factory) as session:
-            items = list_agenda_items(session, actor_account_id=self.actor_id, start=now - timedelta(days=365),
+            items = list_agenda_items(session, actor_account_id=self.actor_id, start=range_start,
                 end=now + timedelta(days=730), kind=self.kind_filter.currentData(),
                 status=self.status_filter.currentData())
+            if self.focus == "overdue_tasks":
+                items = [item for item in items if item.kind == "task"
+                         and item.status in ("pending", "in_progress") and item.starts_at < now]
+            elif self.focus == "upcoming":
+                items = [item for item in items if item.status in ("pending", "in_progress")
+                         and item.starts_at >= now]
             rows = []
             for item in items:
                 assignee = session.get(UserAccount, item.assigned_account_id) if item.assigned_account_id else None
@@ -1255,19 +1262,23 @@ class MainWindow(QMainWindow):
                 lambda: open_workspace_tab("Expedientes", lambda: ExpedientesDialog(factory, account_id), "expedientes"))
             dashboard_card(0, 1, "outside", "Menores fuera del centro",
                 "Menores vinculados a salidas que todavía no constan como finalizadas.",
-                lambda: open_workspace_tab("Salidas", lambda: OutingsDialog(factory, account_id), "salidas"))
+                lambda: open_workspace_tab("Menores fuera del centro", lambda: OutingsDialog(factory, account_id, focus="outside"), "salidas:fuera"))
             dashboard_card(1, 0, "returns", "Retornos atrasados",
                 "Salidas en curso cuya hora prevista de regreso ya ha pasado.",
-                lambda: open_workspace_tab("Salidas", lambda: OutingsDialog(factory, account_id), "salidas"))
-            dashboard_card(1, 1, "incidents", "Incidencias abiertas",
-                "Incidencias formales pendientes de cierre.",
+                lambda: open_workspace_tab("Retornos atrasados", lambda: OutingsDialog(factory, account_id, focus="overdue_returns"), "salidas:retornos-atrasados"))
+            dashboard_card(1, 1, "incidents", "Registros negativos y observaciones",
+                "Entradas del parte diario clasificadas como comportamiento negativo u observación.",
                 lambda: tabs.setCurrentWidget(diary_page))
             dashboard_card(2, 0, "tasks", "Tareas vencidas",
                 "Tareas pendientes o en curso cuya fecha ya ha pasado.",
-                lambda: open_workspace_tab("Agenda", lambda: AgendaDialog(factory, account_id), "agenda"))
+                lambda: open_workspace_tab("Tareas vencidas",
+                    lambda: AgendaDialog(factory, account_id, focus="overdue_tasks"),
+                    "agenda:tareas-vencidas"))
             dashboard_card(2, 1, "agenda", "Agenda próxima",
-                "Elementos pendientes o en curso con fecha futura.",
-                lambda: open_workspace_tab("Agenda", lambda: AgendaDialog(factory, account_id), "agenda"))
+                "Citas, actividades y tareas pendientes o en curso con fecha futura.",
+                lambda: open_workspace_tab("Agenda próxima",
+                    lambda: AgendaDialog(factory, account_id, focus="upcoming"),
+                    "agenda:proxima"))
             responsive_grid = ResponsiveDashboardGrid(dashboard, dashboard_grid, dashboard_cards)
             dashboard.setProperty("responsiveDashboardGrid", responsive_grid)
             refresh_button = QPushButton("Actualizar contadores")
@@ -1298,17 +1309,6 @@ class MainWindow(QMainWindow):
                 "El resumen del turno y sus indicadores estarán disponibles al iniciar una sesión de trabajo."
             ))
             dashboard_layout.addStretch(1)
-
-        def open_health_dialog():
-            with session_scope(factory) as session:
-                account = session.get(UserAccount, account_id)
-                if account is None or not account.active or not account.professional.active:
-                    QMessageBox.warning(
-                        self, "Sesión no válida",
-                        "La cuenta debe estar activa para consultar la ficha sanitaria.",
-                    )
-                    return
-            open_workspace_tab("Ficha sanitaria", lambda: HealthDialog(factory, account_id), "sanitaria")
 
         def add_actions(tab: QWidget, actions: list[tuple[str, str, object]], columns: int = 2) -> None:
             layout = QVBoxLayout(tab)
