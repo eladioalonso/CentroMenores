@@ -177,6 +177,10 @@ def test_educators_can_access_health_documents_authorizations_and_outings():
             item.id for item in list_outings(
                 session, actor_account_id=actor.id, stay_id=stay.id)
         }
+        assert outing.id in {
+            item.id for item in list_outings(
+                session, actor_account_id=actor.id)
+        }
         set_outing_status(
             session, actor_account_id=actor.id, outing_id=outing.id,
             status="in_progress", actual_at=starts,
