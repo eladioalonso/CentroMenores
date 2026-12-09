@@ -265,8 +265,10 @@ class OutingsDialog(ResizableDialog):
 
     def refresh(self):
         with session_scope(self.factory) as session:
-            rows = list_outings(session, actor_account_id=self.actor_id,
-                stay_id=self.stay.currentData()) if self.stay.currentData() else []
+            stay_filter = self.stay.currentData() if self.focus is None else None
+            rows = list_outings(
+                session, actor_account_id=self.actor_id, stay_id=stay_filter
+            )
             if self.focus == "outside":
                 rows = [outing for outing in rows if outing.status == "in_progress"]
             elif self.focus == "overdue_returns":
