@@ -189,9 +189,9 @@ class IdleMonitor(QObject):
 
 
 class AccountManagementDialog(ResizableDialog):
-    def __init__(self, factory, actor_id: str, focus: str | None = None) -> None:
+    def __init__(self, factory, actor_id: str) -> None:
         super().__init__()
-        self.factory, self.actor_id, self.focus = factory, actor_id, focus
+        self.factory, self.actor_id = factory, actor_id
         self.setWindowTitle("Administración de cuentas")
         self.resize(760, 420)
         layout = QVBoxLayout(self)
@@ -343,9 +343,9 @@ class AgendaDialog(ResizableDialog):
         "done": "Completada", "cancelled": "Cancelada",
     }
 
-    def __init__(self, factory, actor_id: str) -> None:
+    def __init__(self, factory, actor_id: str, focus: str | None = None) -> None:
         super().__init__()
-        self.factory, self.actor_id = factory, actor_id
+        self.factory, self.actor_id, self.focus = factory, actor_id, focus
         with session_scope(factory) as session:
             self.health_access = has_health_access(session, actor_account_id=actor_id)
         self.setWindowTitle("Agenda común y tareas")
