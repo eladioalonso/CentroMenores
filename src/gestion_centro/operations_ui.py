@@ -12,7 +12,7 @@ from gestion_centro.ui_helpers import configure_table_auto_resize
 from sqlalchemy import select
 
 from gestion_centro.persistence.database import session_scope
-from gestion_centro.domain.models import Stay
+from gestion_centro.domain.models import Stay, Minor
 from gestion_centro.domain.documents import Authorization, Outing, OutingStay
 from gestion_centro.domain.documents_service import (
     record_authorization, set_authorization_status, create_outing, set_outing_status,
@@ -226,9 +226,9 @@ class OutingsDialog(ResizableDialog):
         self.create_button = QPushButton("Registrar salida")
         self.create_button.clicked.connect(self.create)
         layout.addWidget(self.create_button)
-        self.table = QTableWidget(0, 4)
+        self.table = QTableWidget(0, 5)
         configure_table_auto_resize(self.table)
-        self.table.setHorizontalHeaderLabels(["Destino", "Salida prevista", "Estado", "Regreso real"])
+        self.table.setHorizontalHeaderLabels(["Menor", "Destino", "Salida prevista", "Estado", "Regreso real"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -275,7 +275,19 @@ class OutingsDialog(ResizableDialog):
                 now = datetime.now(timezone.utc)
                 rows = [outing for outing in rows if outing.status == "in_progress"
                         and outing.planned_return < now]
-            data = [(o.id, o.destination, o.planned_departure.astimezone().strftime("%d/%m/%Y %H:%M"),
+            resident_names = {}
+            if rows:
+                resident_rows = session.execute(
+                    select(OutingStay.outing_id, Minor.given_names, Minor.family_names)
+                    .join(Stay, Stay.id == OutingStay.stay_id)
+                    .join(Minor, Minor.id == Stay.minor_id)
+                    .where(OutingStay.outing_id.in_([outing.id for outing in rows]))
+                ).all()
+                for outing_id, given_names, family_names in resident_rows:
+                    full_name = f"{given_names} {family_names}".strip()
+                    resident_names.setdefault(outing_id, []).append(full_name)
+            data = [(o.id, ", ".join(resident_names.get(o.id, [])) or "—",
+                     o.destination, o.planned_departure.astimezone().strftime("%d/%m/%Y %H:%M"),
                      o.status, o.actual_return.astimezone().strftime("%d/%m/%Y %H:%M") if o.actual_return else "—")
                     for o in rows]
         self.table.setRowCount(len(data))
